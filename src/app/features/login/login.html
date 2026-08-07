@@ -1,0 +1,57 @@
+<main class="login-page">
+  <section class="brand-panel" aria-label="Presentación del portal">
+    <div class="brand-mark" aria-hidden="true">IE</div>
+    <div class="brand-copy">
+      <span class="eyebrow">PORTAL INTEREMPRESA</span>
+      <h1>Tu operación,<br><em>en un solo lugar.</em></h1>
+      <p>Accede a la información que mueve tu empresa con una experiencia clara, segura y eficiente.</p>
+    </div>
+    <div class="trust-note"><span aria-hidden="true">✓</span> Acceso protegido y confidencial</div>
+  </section>
+
+  <section class="form-panel">
+    <div class="form-wrap">
+      <div class="mobile-brand"><span>IE</span> Portal Interempresa</div>
+      <p class="welcome">BIENVENIDO DE NUEVO</p>
+      <h2>Inicia sesión</h2>
+      <p class="intro">Ingresa tus credenciales para continuar.</p>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label for="usuario">Usuario</label>
+        <div class="field" [class.invalid]="form.controls.usuario.invalid && form.controls.usuario.touched">
+          <span class="field-icon" aria-hidden="true">@</span>
+          <input id="usuario" type="text" formControlName="usuario" placeholder="Ingresa tu usuario" autocomplete="username">
+        </div>
+        @if (form.controls.usuario.invalid && form.controls.usuario.touched) {
+          <small class="error">Ingresa tu usuario.</small>
+        }
+
+        <div class="password-heading">
+          <label for="password">Contraseña</label>
+          <button class="text-button" type="button">¿Olvidaste tu contraseña?</button>
+        </div>
+        <div class="field" [class.invalid]="form.controls.password.invalid && form.controls.password.touched">
+          <span class="field-icon lock" aria-hidden="true">●</span>
+          <input id="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Ingresa tu contraseña" autocomplete="current-password">
+          <button class="eye" type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+            {{ showPassword() ? 'Ocultar' : 'Ver' }}
+          </button>
+        </div>
+        @if (form.controls.password.invalid && form.controls.password.touched) {
+          <small class="error">Ingresa tu contraseña.</small>
+        }
+
+        @if (loginError()) {
+          <div class="alert" role="alert">{{ loginError() }}</div>
+        }
+
+        <button class="submit" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Verificando...' : 'Ingresar' }}
+          @if (!loading()) { <span aria-hidden="true">→</span> }
+        </button>
+      </form>
+
+      <p class="help">¿Necesitas ayuda? <a href="mailto:soporte@interempresa.com">Contacta a soporte</a></p>
+    </div>
+  </section>
+</main>

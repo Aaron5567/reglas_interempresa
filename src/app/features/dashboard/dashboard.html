@@ -1,0 +1,44 @@
+<div class="shell">
+  <aside>
+    <div class="logo"><span>IE</span><strong>Interempresa</strong></div>
+    <nav aria-label="Navegación principal">
+      <a routerLink="/dashboard" routerLinkActive="active" aria-current="page"><span aria-hidden="true">▦</span> Dashboard</a>
+      <a routerLink="/configuraciones" routerLinkActive="active"><span aria-hidden="true">⌘</span> Configuraciones</a>
+      <a routerLink="/perfil" routerLinkActive="active"><span aria-hidden="true">●</span> Perfil</a>
+    </nav>
+    <button class="logout" type="button" (click)="logout()"><span aria-hidden="true">↪</span> Logout</button>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <p>PORTAL INTEREMPRESA</p>
+        <h1>Buenos días, {{ usuario?.nombre || usuario?.usuario || 'Administrador' }}</h1>
+      </div>
+      <div class="avatar" aria-label="Perfil de usuario">{{ (usuario?.nombre || usuario?.usuario || 'U').slice(0, 2).toUpperCase() }}</div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <span>RESUMEN GENERAL</span>
+        <h2>Todo listo para comenzar.</h2>
+        <p>Consulta y gestiona las reglas de Interempresa desde un único espacio de trabajo.</p>
+      </div>
+      <div class="hero-mark" aria-hidden="true">IE</div>
+    </section>
+
+    <section class="cards" aria-label="Accesos rápidos">
+      <article><span class="icon">↗</span><div><small>ESTADO DEL SISTEMA</small><strong>Operativo</strong></div><i></i></article>
+      <article><span class="icon">⌘</span><div><small>NUEVO MÓDULO</small><strong>Reglas disponibles</strong></div></article>
+      <article><span class="icon">✓</span><div><small>SESIÓN</small><strong>JWT segura</strong></div></article>
+    </section>
+
+    <section class="empty-state">
+      <span>CONFIGURACIÓN</span>
+      <h2>Construye tus reglas en cinco pasos</h2>
+      <p>Define encabezado, días, productos y comportamiento ABC.</p>
+      <a routerLink="/configuraciones">Ir a configuraciones →</a>
+      <div class="line"></div>
+    </section>
+  </main>
+</div>

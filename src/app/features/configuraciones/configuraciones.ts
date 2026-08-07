@@ -1,0 +1,602 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { finalize } from 'rxjs';
+import { AuthService } from '../../core/auth.service';
+import {
+  ConfiguracionPayload,
+  ConfiguracionCompleta,
+  ConfiguracionResumen,
+  ConfiguracionService,
+  Bodega,
+  ProductoPlantilla,
+  ReglaConfiguracion,
+  SeguridadConfiguracion,
+  TipoABC
+} from './configuracion.service';
+
+interface EncabezadoDraft {
+  idPlantilla: number | null;
+  empresa: number | null;
+  bodega: number | null;
+  diaActual: number;
+  frecuencia: string;
+}
+
+@Component({
+  selector: 'app-configuraciones',
+  imports: [FormsModule, RouterLink, RouterLinkActive],
+  templateUrl: './configuraciones.html',
+  styleUrl: './configuraciones.css',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class Configuraciones implements OnInit {
+  private readonly api = inject(ConfiguracionService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly dias = [
+    { id: 1, nombre: 'Lunes' }, { id: 2, nombre: 'Martes' },
+    { id: 3, nombre: 'Miércoles' }, { id: 4, nombre: 'Jueves' },
+    { id: 5, nombre: 'Viernes' }, { id: 6, nombre: 'Sábado' },
+    { id: 7, nombre: 'Domingo' }
+  ];
+  readonly empresas = [
+    { id: 12, nombre: 'VIPSA' },
+    { id: 13, nombre: 'IARSA' },
+    { id: 14, nombre: 'DELIRYS' }
+  ];
+  readonly frecuencias = ['DIARIA', 'SEMANAL', 'QUINCENAL', 'MENSUAL'];
+
+  readonly vista = signal<'lista' | 'asistente'>('lista');
+  readonly paso = signal(1);
+  readonly cargando = signal(false);
+  readonly guardando = signal(false);
+  readonly error = signal('');
+  readonly mensaje = signal('');
+  readonly configuracionAEliminar = signal<ConfiguracionResumen | null>(null);
+  readonly eliminando = signal(false);
+  readonly idEdicion = signal<number | null>(null);
+  readonly configuracionVisual = signal<ConfiguracionCompleta | null>(null);
+  readonly visualizando = signal(false);
+  readonly configuraciones = signal<ConfiguracionResumen[]>([]);
+  readonly bodegas = signal<Bodega[]>([]);
+  readonly productos = signal<ProductoPlantilla[]>([]);
+  readonly seleccionados = signal<Set<number>>(new Set());
+  readonly filtro = signal('');
+  readonly filtroEmpresa = signal<number | null>(null);
+  readonly filtroPlantilla = signal<number | null>(null);
+  readonly filtroBodega = signal<number | null>(null);
+  readonly filtroDia = signal<number | null>(null);
+  readonly ordenCampo = signal<'id' | 'plantilla' | 'dia' | 'frecuencia' | 'productos' | null>(null);
+  readonly ordenDireccion = signal<'asc' | 'desc'>('asc');
+  readonly usuario = this.auth.getUsuario();
+
+  encabezado: EncabezadoDraft = this.nuevoEncabezado();
+  reglas: ReglaConfiguracion[] = [this.nuevaRegla('venta', 1), this.nuevaRegla('inicial', 2)];
+  seguridades: SeguridadConfiguracion[] = [];
+  tiposABC: TipoABC[] = [];
+
+  readonly plantillasDisponibles = computed(() =>
+    [...new Set(this.configuraciones().map((configuracion) => Number(configuracion.IdPlantilla)))]
+      .sort((a, b) => a - b)
+  );
+
+  readonly bodegasDisponibles = computed(() =>
+    [...new Set(this.configuraciones().map((configuracion) => Number(configuracion.Bodega)))]
+      .sort((a, b) => a - b)
+  );
+
+  readonly configuracionesVisibles = computed(() => {
+    const empresa = this.filtroEmpresa();
+    const plantilla = this.filtroPlantilla();
+    const bodega = this.filtroBodega();
+    const dia = this.filtroDia();
+    const campo = this.ordenCampo();
+    const direccion = this.ordenDireccion();
+    const resultado = this.configuraciones().filter((configuracion) =>
+      (empresa === null || Number(configuracion.Empresa) === Number(empresa))
+      && (plantilla === null || Number(configuracion.IdPlantilla) === Number(plantilla))
+      && (bodega === null || Number(configuracion.Bodega) === Number(bodega))
+      && (dia === null || Number(configuracion.DiaActual) === Number(dia))
+    );
+    if (!campo) return resultado;
+
+    const factor = direccion === 'asc' ? 1 : -1;
+    return [...resultado].sort((a, b) => {
+      if (campo === 'frecuencia') {
+        return String(a.Frecuencia).localeCompare(String(b.Frecuencia), 'es', { sensitivity: 'base' }) * factor;
+      }
+      const valores = {
+        id: [a.IdConfiguracion, b.IdConfiguracion],
+        plantilla: [a.IdPlantilla, b.IdPlantilla],
+        dia: [a.DiaActual, b.DiaActual],
+        productos: [a.TotalItems, b.TotalItems]
+      };
+      const [valorA, valorB] = valores[campo];
+      return (Number(valorA) - Number(valorB)) * factor;
+    });
+  });
+
+  readonly productosFiltrados = computed(() => {
+    const termino = this.filtro().trim().toLowerCase();
+    if (!termino) return this.productos();
+    return this.productos().filter((producto) =>
+      String(producto.item).includes(termino)
+      || producto.codigoBarra.toLowerCase().includes(termino)
+      || producto.descripcion.toLowerCase().includes(termino)
+      || producto.marca.toLowerCase().includes(termino)
+    );
+  });
+
+  readonly totalProductosPlantilla = computed(() => this.productos().length);
+
+  readonly totalConfigurados = computed(() =>
+    this.productos().filter((producto) => producto.estado === 'configurado').length
+  );
+
+  readonly totalSeleccionados = computed(() => {
+    const seleccion = this.seleccionados();
+    return this.productos().filter((producto) => seleccion.has(producto.item)).length;
+  });
+
+  readonly totalPendientes = computed(() => {
+    const seleccion = this.seleccionados();
+    return this.productos().filter((producto) =>
+      producto.estado !== 'configurado' && !seleccion.has(producto.item)
+    ).length;
+  });
+
+  ngOnInit(): void {
+    this.cargarBodegas();
+    this.cargarConfiguraciones();
+  }
+
+  nombreDia(id: number): string {
+    return this.dias.find((dia) => dia.id === Number(id))?.nombre || `Día ${id}`;
+  }
+
+  nombreEmpresa(id: number | null): string {
+    const empresa = this.empresas.find((item) => item.id === Number(id));
+    return empresa ? `${empresa.id} — ${empresa.nombre}` : String(id || "Sin empresa");
+  }
+
+  nombreBodega(id: number | null): string {
+    const bodega = this.bodegas().find((item) => Number(item.idbodega) === Number(id));
+    return bodega ? bodega.bodega : String(id || "Sin bodega");
+  }
+
+  alternarOrden(campo: 'id' | 'plantilla' | 'dia' | 'frecuencia' | 'productos'): void {
+    if (this.ordenCampo() === campo) {
+      this.ordenDireccion.update((direccion) => direccion === 'asc' ? 'desc' : 'asc');
+      return;
+    }
+    this.ordenCampo.set(campo);
+    this.ordenDireccion.set('asc');
+  }
+
+  iconoOrden(campo: 'id' | 'plantilla' | 'dia' | 'frecuencia' | 'productos'): string {
+    if (this.ordenCampo() !== campo) return '↕';
+    return this.ordenDireccion() === 'asc' ? '↑' : '↓';
+  }
+
+  limpiarFiltrosConfiguraciones(): void {
+    this.filtroEmpresa.set(null);
+    this.filtroPlantilla.set(null);
+    this.filtroBodega.set(null);
+    this.filtroDia.set(null);
+    this.ordenCampo.set(null);
+    this.ordenDireccion.set('asc');
+  }
+
+  abrirAsistente(): void {
+    this.idEdicion.set(null);
+    this.encabezado = this.nuevoEncabezado();
+    this.reglas = [this.nuevaRegla('venta', 1), this.nuevaRegla('inicial', 2)];
+    this.seguridades = [];
+    this.tiposABC = [];
+    this.productos.set([]);
+    this.seleccionados.set(new Set());
+    this.error.set('');
+    this.mensaje.set('');
+    this.paso.set(1);
+    this.vista.set('asistente');
+  }
+
+  ver(configuracion: ConfiguracionResumen): void {
+    this.error.set("");
+    this.visualizando.set(true);
+    this.api.obtener(configuracion.IdConfiguracion).pipe(
+      finalize(() => this.visualizando.set(false))
+    ).subscribe({
+      next: (respuesta) => this.configuracionVisual.set(respuesta),
+      error: (error) => this.error.set(error.error?.msg || "No fue posible visualizar la configuración.")
+    });
+  }
+
+  cerrarVisualizacion(): void {
+    this.configuracionVisual.set(null);
+  }
+
+  ventaBase(configuracion: ConfiguracionCompleta): string {
+    const reglas = configuracion.reglas.filter((regla) => Boolean(regla.EsVenta));
+    return this.formatearReglas(reglas);
+  }
+
+  inicialBase(configuracion: ConfiguracionCompleta): string {
+    const dias = configuracion.reglas
+      .filter((regla) => Boolean(regla.EsInicial))
+      .map((regla) => this.nombreDia(regla.DiaReferencia));
+    return dias.length ? dias.join(" + ") : "Sin días iniciales";
+  }
+
+  tiposVisuales(configuracion: ConfiguracionCompleta): Array<"A" | "B" | "C"> {
+    return [...new Set(configuracion.tiposABC.map((tipo) => tipo.TipoABC))].sort();
+  }
+
+  ventaFinal(configuracion: ConfiguracionCompleta, tipoABC: "A" | "B" | "C"): string {
+    const reglasPorDia = new Map<number, { DiaReferencia: number; Porcentaje: number }>();
+
+    for (const regla of configuracion.reglas.filter((item) => Boolean(item.EsVenta))) {
+      reglasPorDia.set(Number(regla.DiaReferencia), {
+        DiaReferencia: Number(regla.DiaReferencia),
+        Porcentaje: Number(regla.Porcentaje)
+      });
+    }
+
+    for (const adicional of configuracion.tiposABC.filter((item) => item.TipoABC === tipoABC)) {
+      reglasPorDia.set(Number(adicional.DiaReferencia), {
+        DiaReferencia: Number(adicional.DiaReferencia),
+        Porcentaje: Number(adicional.Porcentaje)
+      });
+    }
+
+    for (const seguridad of configuracion.seguridades || []) {
+      const dia = Number(seguridad.DiaReferencia);
+      const existente = reglasPorDia.get(dia);
+      reglasPorDia.set(dia, {
+        DiaReferencia: dia,
+        Porcentaje: Number(existente?.Porcentaje || 0) + Number(seguridad.Porcentaje)
+      });
+    }
+
+    return this.formatearReglas([...reglasPorDia.values()]);
+  }
+
+  private formatearReglas(reglas: Array<{ DiaReferencia: number; Porcentaje: number }>): string {
+    if (reglas.length === 0) return "Sin días de venta";
+    return reglas
+      .sort((a, b) => Number(a.DiaReferencia) - Number(b.DiaReferencia))
+      .map((regla) => {
+        const porcentaje = Number(regla.Porcentaje);
+        const valor = Number.isInteger(porcentaje) ? porcentaje.toFixed(0) : porcentaje.toFixed(2);
+        return this.nombreDia(regla.DiaReferencia) + " " + valor + "%";
+      })
+      .join(" + ");
+  }
+
+  editar(configuracion: ConfiguracionResumen): void {
+    this.error.set("");
+    this.cargando.set(true);
+    this.api.obtener(configuracion.IdConfiguracion).pipe(
+      finalize(() => this.cargando.set(false))
+    ).subscribe({
+      next: (respuesta) => {
+        const encabezado = respuesta.encabezado;
+        this.idEdicion.set(encabezado.IdConfiguracion);
+        this.encabezado = {
+          idPlantilla: Number(encabezado.IdPlantilla),
+          empresa: Number(encabezado.Empresa),
+          bodega: Number(encabezado.Bodega),
+          diaActual: Number(encabezado.DiaActual),
+          frecuencia: encabezado.Frecuencia
+        };
+        this.reglas = respuesta.reglas.map((regla) => ({
+          diaReferencia: Number(regla.DiaReferencia),
+          esVenta: Boolean(regla.EsVenta),
+          esInicial: Boolean(regla.EsInicial),
+          porcentaje: Number(regla.Porcentaje)
+        }));
+        this.seguridades = (respuesta.seguridades || []).map((seguridad) => ({
+          diaReferencia: Number(seguridad.DiaReferencia),
+          porcentaje: Number(seguridad.Porcentaje)
+        }));
+        this.tiposABC = respuesta.tiposABC.map((tipo) => ({
+          tipoABC: tipo.TipoABC,
+          diaReferencia: Number(tipo.DiaReferencia),
+          porcentaje: Number(tipo.Porcentaje)
+        }));
+        this.seleccionados.set(new Set(respuesta.detalles.map((detalle) => Number(detalle.Item))));
+        this.productos.set([]);
+        this.paso.set(1);
+        this.vista.set("asistente");
+      },
+      error: (error) => this.error.set(error.error?.msg || "No fue posible cargar la configuración.")
+    });
+  }
+
+  cancelar(): void {
+    this.vista.set('lista');
+    this.error.set('');
+  }
+
+  siguiente(): void {
+    this.error.set('');
+    const actual = this.paso();
+    if (actual === 1 && !this.validarEncabezado()) return;
+    if (actual === 2 && !this.validarReglas()) return;
+    if (actual === 2) {
+      this.paso.set(3);
+      this.cargarProductos();
+      return;
+    }
+    if (actual === 3 && this.seleccionados().size === 0) {
+      this.error.set('Selecciona al menos un producto para continuar.');
+      return;
+    }
+    if (actual < 5) this.paso.set(actual + 1);
+  }
+
+  anterior(): void {
+    if (this.paso() > 1) this.paso.update((value) => value - 1);
+  }
+
+  reglasVenta(): ReglaConfiguracion[] {
+    return this.reglas.filter((regla) => regla.esVenta);
+  }
+
+  reglasIniciales(): ReglaConfiguracion[] {
+    return this.reglas.filter((regla) => regla.esInicial);
+  }
+
+  agregarRegla(tipo: 'venta' | 'inicial'): void {
+    const diasUsados = new Set(this.reglas.map((regla) => Number(regla.diaReferencia)));
+    const diaDisponible = this.dias.find((dia) => !diasUsados.has(dia.id));
+    if (!diaDisponible) {
+      this.error.set('Los siete días ya están asignados entre Venta e Inicial.');
+      return;
+    }
+    this.error.set('');
+    this.reglas = [...this.reglas, this.nuevaRegla(tipo, diaDisponible.id)];
+  }
+
+  eliminarRegla(regla: ReglaConfiguracion): void {
+    if (this.reglas.length > 1) this.reglas = this.reglas.filter((item) => item !== regla);
+  }
+
+  agregarSeguridad(): void {
+    const diasUsados = new Set(this.seguridades.map((seguridad) => Number(seguridad.diaReferencia)));
+    const diaDisponible = this.dias.find((dia) => !diasUsados.has(dia.id));
+    if (!diaDisponible) {
+      this.error.set('Los siete días ya tienen un margen de seguridad.');
+      return;
+    }
+    this.error.set('');
+    this.seguridades = [...this.seguridades, { diaReferencia: diaDisponible.id, porcentaje: 100 }];
+  }
+
+  eliminarSeguridad(index: number): void {
+    this.seguridades = this.seguridades.filter((_, position) => position !== index);
+  }
+
+  seguridadVisual(configuracion: ConfiguracionCompleta): string {
+    return this.formatearReglas(configuracion.seguridades || []);
+  }
+
+  ventaConSeguridad(configuracion: ConfiguracionCompleta): string {
+    const reglasPorDia = new Map<number, { DiaReferencia: number; Porcentaje: number }>();
+    for (const regla of configuracion.reglas.filter((item) => Boolean(item.EsVenta))) {
+      reglasPorDia.set(Number(regla.DiaReferencia), {
+        DiaReferencia: Number(regla.DiaReferencia),
+        Porcentaje: Number(regla.Porcentaje)
+      });
+    }
+    for (const seguridad of configuracion.seguridades || []) {
+      const dia = Number(seguridad.DiaReferencia);
+      const existente = reglasPorDia.get(dia);
+      reglasPorDia.set(dia, {
+        DiaReferencia: dia,
+        Porcentaje: Number(existente?.Porcentaje || 0) + Number(seguridad.Porcentaje)
+      });
+    }
+    return this.formatearReglas([...reglasPorDia.values()]);
+  }
+
+  agregarABC(): void {
+    this.tiposABC = [...this.tiposABC, { tipoABC: 'A', diaReferencia: 1, porcentaje: 100 }];
+  }
+
+  eliminarABC(index: number): void {
+    this.tiposABC = this.tiposABC.filter((_, position) => position !== index);
+  }
+
+  alternarProducto(producto: ProductoPlantilla): void {
+    if (producto.estado === 'configurado') return;
+    const seleccion = new Set(this.seleccionados());
+    if (seleccion.has(producto.item)) seleccion.delete(producto.item);
+    else seleccion.add(producto.item);
+    this.seleccionados.set(seleccion);
+  }
+
+  estaSeleccionado(item: number): boolean {
+    return this.seleccionados().has(item);
+  }
+
+  seleccionarDisponibles(): void {
+    const seleccion = new Set(this.seleccionados());
+    for (const producto of this.productosFiltrados()) {
+      if (producto.estado !== 'configurado') seleccion.add(producto.item);
+    }
+    this.seleccionados.set(seleccion);
+  }
+
+  limpiarSeleccion(): void {
+    this.seleccionados.set(new Set());
+  }
+
+  guardar(): void {
+    if (this.guardando()) return;
+    this.error.set("");
+    this.guardando.set(true);
+    const id = this.idEdicion();
+    const solicitud = id === null
+      ? this.api.crear(this.crearPayload())
+      : this.api.actualizar(id, this.crearPayload());
+
+    solicitud.pipe(finalize(() => this.guardando.set(false))).subscribe({
+      next: (respuesta) => {
+        this.mensaje.set(
+          id === null
+            ? "Configuración #" + respuesta.idConfiguracion + " creada correctamente."
+            : "Configuración #" + respuesta.idConfiguracion + " actualizada correctamente."
+        );
+        this.idEdicion.set(null);
+        this.vista.set("lista");
+        this.cargarConfiguraciones();
+      },
+      error: (error) => this.error.set(error.error?.msg || "No fue posible guardar la configuración.")
+    });
+  }
+
+  cambiarEstado(configuracion: ConfiguracionResumen): void {
+    this.error.set('');
+    this.api.cambiarEstado(configuracion.IdConfiguracion, !Boolean(configuracion.Activo)).subscribe({
+      next: (respuesta) => {
+        this.mensaje.set(respuesta.msg);
+        this.cargarConfiguraciones();
+      },
+      error: (error) => this.error.set(error.error?.msg || 'No fue posible cambiar el estado.')
+    });
+  }
+
+  solicitarEliminar(configuracion: ConfiguracionResumen): void {
+    this.error.set("");
+    if (Boolean(configuracion.Activo)) {
+      this.error.set("Primero debes desactivar la configuración antes de eliminarla.");
+      return;
+    }
+    this.configuracionAEliminar.set(configuracion);
+  }
+
+  cancelarEliminar(): void {
+    if (this.eliminando()) return;
+    this.configuracionAEliminar.set(null);
+  }
+
+  confirmarEliminar(): void {
+    const configuracion = this.configuracionAEliminar();
+    if (configuracion === null || this.eliminando()) return;
+    this.eliminando.set(true);
+    this.api.eliminar(configuracion.IdConfiguracion).pipe(
+      finalize(() => this.eliminando.set(false))
+    ).subscribe({
+      next: (respuesta) => {
+        this.configuracionAEliminar.set(null);
+        this.mensaje.set(respuesta.msg);
+        this.cargarConfiguraciones();
+      },
+      error: (error) => {
+        this.configuracionAEliminar.set(null);
+        this.error.set(error.error?.msg || "No fue posible eliminar la configuración.");
+      }
+    });
+  }
+
+  logout(): void {
+    this.auth.logout();
+    void this.router.navigate(['/login']);
+  }
+
+  private cargarBodegas(): void {
+    this.api.listarBodegas().subscribe({
+      next: (respuesta) => this.bodegas.set(respuesta.bodegas),
+      error: (error) => this.error.set(error.error?.msg || "No fue posible consultar las bodegas.")
+    });
+  }
+
+  private cargarConfiguraciones(): void {
+    this.cargando.set(true);
+    this.api.listar().pipe(finalize(() => this.cargando.set(false))).subscribe({
+      next: (respuesta) => this.configuraciones.set(respuesta.configuraciones),
+      error: (error) => this.error.set(error.error?.msg || 'No fue posible consultar las configuraciones.')
+    });
+  }
+
+  private cargarProductos(): void {
+    const encabezado = this.encabezado;
+    this.cargando.set(true);
+    this.productos.set([]);
+    this.api.productos(
+      Number(encabezado.idPlantilla),
+      Number(encabezado.empresa),
+      Number(encabezado.bodega),
+      Number(encabezado.diaActual),
+      this.idEdicion() || 0
+    ).pipe(finalize(() => this.cargando.set(false))).subscribe({
+      next: (respuesta) => {
+        this.productos.set(respuesta.productos);
+        this.seleccionados.set(new Set(respuesta.productos.filter((producto) => producto.seleccionado).map((producto) => producto.item)));
+      },
+      error: (error) => this.error.set(error.error?.msg || 'No fue posible consultar los productos de la plantilla.')
+    });
+  }
+
+  private validarEncabezado(): boolean {
+    if (!this.encabezado.idPlantilla || !this.encabezado.empresa || !this.encabezado.bodega || !this.encabezado.frecuencia) {
+      this.error.set('Completa plantilla, empresa, bodega, día y frecuencia.');
+      return false;
+    }
+    return true;
+  }
+
+  private validarReglas(): boolean {
+    const dias = this.reglas.map((regla) => Number(regla.diaReferencia));
+    if (new Set(dias).size !== dias.length) {
+      this.error.set('No puedes repetir un día en las reglas.');
+      return false;
+    }
+    if (this.reglas.some((regla) => regla.porcentaje < 0 || regla.porcentaje > 100)) {
+      this.error.set('Los porcentajes deben estar entre 0 y 100.');
+      return false;
+    }
+    const diasSeguridad = this.seguridades.map((seguridad) => Number(seguridad.diaReferencia));
+    if (new Set(diasSeguridad).size !== diasSeguridad.length) {
+      this.error.set('No puedes repetir un día dentro del margen de seguridad.');
+      return false;
+    }
+    if (this.seguridades.some((seguridad) => seguridad.porcentaje < 0 || seguridad.porcentaje > 100)) {
+      this.error.set('Los porcentajes de seguridad deben estar entre 0 y 100.');
+      return false;
+    }
+    return true;
+  }
+
+  private crearPayload(): ConfiguracionPayload {
+    return {
+      encabezado: {
+        idPlantilla: Number(this.encabezado.idPlantilla),
+        empresa: Number(this.encabezado.empresa),
+        bodega: Number(this.encabezado.bodega),
+        diaActual: Number(this.encabezado.diaActual),
+        frecuencia: this.encabezado.frecuencia
+      },
+      reglas: this.reglas,
+      items: [...this.seleccionados()],
+      seguridades: this.seguridades,
+      tiposABC: this.tiposABC
+    };
+  }
+
+  private nuevoEncabezado(): EncabezadoDraft {
+    return { idPlantilla: null, empresa: null, bodega: null, diaActual: 1, frecuencia: 'SEMANAL' };
+  }
+
+  private nuevaRegla(tipo: 'venta' | 'inicial', diaReferencia: number): ReglaConfiguracion {
+    return {
+      diaReferencia,
+      esVenta: tipo === 'venta',
+      esInicial: tipo === 'inicial',
+      porcentaje: 100
+    };
+  }
+}

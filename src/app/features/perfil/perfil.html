@@ -1,0 +1,58 @@
+<div class="shell">
+  <aside>
+    <div class="logo"><span>IE</span><strong>Interempresa</strong></div>
+    <nav aria-label="Navegación principal">
+      <a routerLink="/dashboard" routerLinkActive="active"><span aria-hidden="true">▦</span> Dashboard</a>
+      <a routerLink="/configuraciones" routerLinkActive="active"><span aria-hidden="true">⌘</span> Configuraciones</a>
+      <a routerLink="/perfil" routerLinkActive="active" aria-current="page"><span aria-hidden="true">●</span> Perfil</a>
+    </nav>
+    <button class="logout" type="button" (click)="logout()"><span aria-hidden="true">↪</span> Logout</button>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <p>CUENTA DE USUARIO</p>
+        <h1>Mi perfil</h1>
+      </div>
+      <div class="avatar" aria-label="Iniciales del usuario">{{ iniciales() }}</div>
+    </header>
+
+    @if (cargando()) {
+      <section class="state" role="status">Consultando información del perfil...</section>
+    } @else if (error()) {
+      <section class="state error" role="alert">{{ error() }}</section>
+    } @else if (perfil(); as datos) {
+      <section class="profile-card">
+        <div class="identity">
+          <div class="portrait">{{ iniciales() }}</div>
+          <div>
+            <span>USUARIO AUTENTICADO</span>
+            <h2>{{ datos.nombre }} {{ datos.apellido }}</h2>
+            <p>Empleado #{{ datos.empleado }}</p>
+          </div>
+        </div>
+
+        <div class="details" aria-label="Información del perfil">
+          <article>
+            <small>NOMBRE</small>
+            <strong>{{ datos.nombre }}</strong>
+          </article>
+          <article>
+            <small>APELLIDO</small>
+            <strong>{{ datos.apellido }}</strong>
+          </article>
+          <article>
+            <small>NÚMERO DE EMPLEADO</small>
+            <strong>{{ datos.empleado }}</strong>
+          </article>
+          <article>
+            <small>BODEGA</small>
+            <strong>{{ datos.nombreBodega || 'Sin nombre asignado' }}</strong>
+            <span>Código {{ datos.bodega }}</span>
+          </article>
+        </div>
+      </section>
+    }
+  </main>
+</div>

@@ -1,0 +1,128 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+export interface ConfiguracionCompleta {
+  ok: true;
+  encabezado: { IdConfiguracion: number; IdPlantilla: number; Empresa: number; Bodega: number; DiaActual: number; Frecuencia: string; Activo: number };
+  reglas: Array<{ DiaReferencia: number; EsVenta: number; EsInicial: number; Porcentaje: number }>;
+  detalles: Array<{ Item: number }>;
+  tiposABC: Array<{ TipoABC: "A" | "B" | "C"; DiaReferencia: number; Porcentaje: number }>;
+  seguridades: Array<{ IdSeguridad: number; DiaReferencia: number; Porcentaje: number; Activo: number }>;
+}
+
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+
+export interface ConfiguracionResumen {
+  IdConfiguracion: number;
+  IdPlantilla: number;
+  Empresa: number;
+  Bodega: number;
+  DiaActual: number;
+  Frecuencia: string;
+  Activo: number;
+  FechaCreacion: string;
+  TotalItems: number;
+  TotalReglas: number;
+  NombreBodega?: string;
+}
+
+export interface Bodega {
+  idbodega: number;
+  bodega: string;
+  dbodega: number;
+}
+
+export interface ProductoPlantilla {
+  item: number;
+  codigoBarra: string;
+  descripcion: string;
+  marca: string;
+  pack: number | string | null;
+  estado: 'disponible' | 'seleccionado' | 'configurado';
+  seleccionado: boolean;
+  idConfiguracion: number | null;
+}
+
+export interface ReglaConfiguracion {
+  diaReferencia: number;
+  esVenta: boolean;
+  esInicial: boolean;
+  porcentaje: number;
+}
+
+export interface SeguridadConfiguracion {
+  diaReferencia: number;
+  porcentaje: number;
+}
+
+export interface TipoABC {
+  tipoABC: 'A' | 'B' | 'C';
+  diaReferencia: number;
+  porcentaje: number;
+}
+
+export interface ConfiguracionPayload {
+  encabezado: {
+    idPlantilla: number;
+    empresa: number;
+    bodega: number;
+    diaActual: number;
+    frecuencia: string;
+  };
+  reglas: ReglaConfiguracion[];
+  items: number[];
+  seguridades: SeguridadConfiguracion[];
+  tiposABC: TipoABC[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class ConfiguracionService {
+  private readonly http = inject(HttpClient);
+  private readonly url = `${environment.apiUrl}`;
+
+  listarBodegas(): Observable<{ ok: true; bodegas: Bodega[] }> {
+    return this.http.get<{ ok: true; bodegas: Bodega[] }>(`${this.url}/bodegas`);
+  }
+
+  listar(): Observable<{ ok: true; configuraciones: ConfiguracionResumen[] }> {
+    return this.http.get<{ ok: true; configuraciones: ConfiguracionResumen[] }>(`${this.url}/configuraciones`);
+  }
+
+  obtener(id: number): Observable<ConfiguracionCompleta> {
+    return this.http.get<ConfiguracionCompleta>(this.url + "/configuraciones/" + id);
+  }
+
+  actualizar(id: number, payload: ConfiguracionPayload): Observable<{ ok: true; msg: string; idConfiguracion: number }> {
+    return this.http.put<{ ok: true; msg: string; idConfiguracion: number }>(this.url + "/configuraciones/" + id, payload);
+  }
+
+  productos(
+    idPlantilla: number,
+    empresa: number,
+    bodega: number,
+    dia: number,
+    idConfiguracion = 0
+  ): Observable<{ ok: true; productos: ProductoPlantilla[] }> {
+    const params = new HttpParams()
+      .set('empresa', empresa)
+      .set('bodega', bodega)
+      .set('dia', dia)
+      .set('idConfiguracion', idConfiguracion);
+    return this.http.get<{ ok: true; productos: ProductoPlantilla[] }>(
+      `${this.url}/plantillas/${idPlantilla}/productos`,
+      { params }
+    );
+  }
+
+  crear(payload: ConfiguracionPayload): Observable<{ ok: true; msg: string; idConfiguracion: number }> {
+    return this.http.post<{ ok: true; msg: string; idConfiguracion: number }>(`${this.url}/configuraciones`, payload);
+  }
+
+  eliminar(id: number): Observable<{ ok: true; msg: string }> {
+    return this.http.delete<{ ok: true; msg: string }>(this.url + "/configuraciones/" + id);
+  }
+
+  cambiarEstado(id: number, activo: boolean): Observable<{ ok: true; msg: string }> {
+    return this.http.patch<{ ok: true; msg: string }>(`${this.url}/configuraciones/${id}/estado`, { activo });
+  }
+}

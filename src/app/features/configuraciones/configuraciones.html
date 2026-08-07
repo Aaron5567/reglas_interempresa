@@ -1,0 +1,273 @@
+<div class="shell">
+  <aside>
+    <div class="logo"><span>IE</span><strong>Interempresa</strong></div>
+    <nav aria-label="Navegación principal">
+      <a routerLink="/dashboard" routerLinkActive="active"><span aria-hidden="true">▦</span> Dashboard</a>
+      <a routerLink="/configuraciones" routerLinkActive="active" aria-current="page"><span aria-hidden="true">⌘</span> Configuraciones</a>
+      <a routerLink="/perfil" routerLinkActive="active"><span aria-hidden="true">●</span> Perfil</a>
+    </nav>
+    <button class="logout" type="button" (click)="logout()"><span aria-hidden="true">↪</span> Logout</button>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <p>REGLAS INTEREMPRESA</p>
+        <h1>{{ vista() === 'lista' ? 'Configuraciones' : (idEdicion() ? 'Editar configuración #' + idEdicion() : 'Nueva configuración') }}</h1>
+      </div>
+      <div class="avatar" [attr.aria-label]="'Perfil de ' + (usuario?.usuario || 'usuario')">
+        {{ (usuario?.nombre || usuario?.usuario || 'U').slice(0, 2).toUpperCase() }}
+      </div>
+    </header>
+
+    @if (mensaje()) { <div class="notice success" role="status">{{ mensaje() }}</div> }
+    @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+
+    @if (vista() === 'lista') {
+      <section class="list-heading">
+        <div>
+          <span>GESTIÓN DE REGLAS</span>
+          <h2>Configuraciones registradas</h2>
+          <p>Administra las plantillas y su comportamiento por empresa, bodega y día.</p>
+        </div>
+        <button class="primary" type="button" (click)="abrirAsistente()">+ Nueva configuración</button>
+      </section>
+
+      <section class="table-card">
+        @if (cargando()) {
+          <div class="empty">Consultando configuraciones...</div>
+        } @else if (configuraciones().length === 0) {
+          <div class="empty"><strong>Aún no hay configuraciones</strong><span>Crea la primera para comenzar.</span></div>
+        } @else {
+          <div class="configuration-filters" aria-label="Filtros de configuraciones">
+            <label><span>Empresa</span><select [ngModel]="filtroEmpresa()" (ngModelChange)="filtroEmpresa.set($event)"><option [ngValue]="null">Todas las empresas</option>@for (empresa of empresas; track empresa.id) { <option [ngValue]="empresa.id">{{ empresa.id }} — {{ empresa.nombre }}</option> }</select></label>
+            <label><span>Plantilla</span><select [ngModel]="filtroPlantilla()" (ngModelChange)="filtroPlantilla.set($event)"><option [ngValue]="null">Todas las plantillas</option>@for (plantilla of plantillasDisponibles(); track plantilla) { <option [ngValue]="plantilla">{{ plantilla }}</option> }</select></label>
+            <label><span>Bodega</span><select [ngModel]="filtroBodega()" (ngModelChange)="filtroBodega.set($event)"><option [ngValue]="null">Todas las bodegas</option>@for (bodega of bodegasDisponibles(); track bodega) { <option [ngValue]="bodega">{{ nombreBodega(bodega) }}</option> }</select></label>
+            <label><span>Día</span><select [ngModel]="filtroDia()" (ngModelChange)="filtroDia.set($event)"><option [ngValue]="null">Todos los días</option>@for (dia of dias; track dia.id) { <option [ngValue]="dia.id">{{ dia.nombre }}</option> }</select></label>
+            <div class="filter-result"><small>RESULTADOS</small><strong>{{ configuracionesVisibles().length }} de {{ configuraciones().length }}</strong></div>
+            <button class="clear-filters" type="button" (click)="limpiarFiltrosConfiguraciones()" [disabled]="filtroEmpresa() === null && filtroPlantilla() === null && filtroBodega() === null && filtroDia() === null && ordenCampo() === null">Limpiar filtros</button>
+          </div>
+          <div class="table-scroll">
+
+            <table>
+              <thead><tr><th><button class="sort-header" type="button" (click)="alternarOrden('id')">ID <span aria-hidden="true">{{ iconoOrden('id') }}</span></button></th><th><button class="sort-header" type="button" (click)="alternarOrden('plantilla')">Plantilla <span aria-hidden="true">{{ iconoOrden('plantilla') }}</span></button></th><th>Empresa</th><th>Bodega</th><th><button class="sort-header" type="button" (click)="alternarOrden('dia')">Día <span aria-hidden="true">{{ iconoOrden('dia') }}</span></button></th><th><button class="sort-header" type="button" (click)="alternarOrden('frecuencia')">Frecuencia <span aria-hidden="true">{{ iconoOrden('frecuencia') }}</span></button></th><th><button class="sort-header" type="button" (click)="alternarOrden('productos')">Productos <span aria-hidden="true">{{ iconoOrden('productos') }}</span></button></th><th>Estado</th><th></th></tr></thead>
+              <tbody>
+                @for (configuracion of configuracionesVisibles(); track configuracion.IdConfiguracion) {
+                  <tr>
+                    <td><strong>#{{ configuracion.IdConfiguracion }}</strong></td>
+                    <td>{{ configuracion.IdPlantilla }}</td>
+                    <td><strong>{{ nombreEmpresa(configuracion.Empresa) }}</strong></td>
+                    <td>{{ configuracion.NombreBodega || nombreBodega(configuracion.Bodega) }}</td>
+                    <td>{{ nombreDia(configuracion.DiaActual) }}</td>
+                    <td>{{ configuracion.Frecuencia }}</td>
+                    <td>{{ configuracion.TotalItems }}</td>                    <td><span class="status" [class.off]="!configuracion.Activo">{{ configuracion.Activo ? 'Activa' : 'Inactiva' }}</span></td>
+                    <td class="row-actions"><button class="view-button" type="button" (click)="ver(configuracion)">Ver</button><button class="edit-button" type="button" (click)="editar(configuracion)">Editar</button><button class="link-button" type="button" (click)="cambiarEstado(configuracion)">{{ configuracion.Activo ? 'Desactivar' : 'Activar' }}</button><button class="danger-button" type="button" [hidden]="configuracion.Activo" (click)="solicitarEliminar(configuracion)">Eliminar</button></td>
+                  </tr>
+                } @empty {
+                  <tr><td class="no-filter-results" colspan="9"><strong>Sin coincidencias</strong><span>Prueba otra empresa o plantilla, o limpia los filtros.</span></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    } @else {
+      <section class="wizard">
+        <div class="steps" aria-label="Progreso de configuración">
+          @for (nombre of ['Encabezado', 'Reglas', 'Productos', 'Tipo ABC', 'Resumen']; track $index) {
+            <div class="step" [class.active]="paso() === $index + 1" [class.done]="paso() > $index + 1">
+              <span>{{ paso() > $index + 1 ? '✓' : $index + 1 }}</span><small>{{ nombre }}</small>
+            </div>
+          }
+        </div>
+
+        <div class="panel">
+          @if (paso() === 1) {
+            <div class="panel-heading"><span>PASO 1 DE 5</span><h2>Datos del encabezado</h2><p>Identifica la plantilla y el contexto donde aplicarán las reglas.</p></div>
+            <div class="form-grid">
+              <label><span>Id de plantilla</span><input type="number" min="1" [(ngModel)]="encabezado.idPlantilla" placeholder="Ej. 3536"></label>
+              <label><span>Empresa</span><select class="select-prominent" [(ngModel)]="encabezado.empresa"><option [ngValue]="null" disabled>Selecciona una empresa</option>@for (empresa of empresas; track empresa.id) { <option [ngValue]="empresa.id">{{ empresa.id }} — {{ empresa.nombre }}</option> }</select></label>
+              <label><span>Bodega</span><select class="select-prominent" [(ngModel)]="encabezado.bodega"><option [ngValue]="null" disabled>Selecciona una bodega</option>@for (bodega of bodegas(); track bodega.idbodega) { <option [ngValue]="bodega.idbodega">{{ bodega.bodega }}</option> }</select></label>
+              <label><span>Día actual</span><select [(ngModel)]="encabezado.diaActual">@for (dia of dias; track dia.id) { <option [ngValue]="dia.id">{{ dia.nombre }}</option> }</select></label>
+              <label class="wide"><span>Frecuencia</span><select [(ngModel)]="encabezado.frecuencia">@for (frecuencia of frecuencias; track frecuencia) { <option [value]="frecuencia">{{ frecuencia }}</option> }</select></label>
+            </div>
+          }
+
+          @if (paso() === 2) {
+            <div class="panel-heading"><span>PASO 2 DE 5</span><h2>Reglas por día</h2><p>Organiza por separado los días utilizados para Venta y para inventario Inicial.</p></div>
+            <div class="rule-sections">
+              <section class="rule-section sale-section" aria-labelledby="sale-section-title">
+                <div class="rule-section-heading">
+                  <div><span class="section-icon" aria-hidden="true">V</span><div><small>PROYECCIÓN</small><h3 id="sale-section-title">Venta</h3></div></div>
+                  <button type="button" (click)="agregarRegla('venta')">+ Agregar venta</button>
+                </div>
+                <p class="section-description">Días y porcentajes que aportan a la venta proyectada.</p>
+                <div class="split-rule-list">
+                  @for (regla of reglasVenta(); track regla) {
+                    <div class="split-rule-row">
+                      <label><span>Día de venta</span><select [(ngModel)]="regla.diaReferencia">@for (dia of dias; track dia.id) { <option [ngValue]="dia.id">{{ dia.nombre }}</option> }</select></label>
+                      <label><span>Porcentaje</span><div class="percentage"><input type="number" min="0" max="100" [(ngModel)]="regla.porcentaje"><b>%</b></div></label>
+                      <button class="remove" type="button" (click)="eliminarRegla(regla)" [disabled]="reglas.length === 1" aria-label="Eliminar día de venta">×</button>
+                    </div>
+                  } @empty {
+                    <div class="section-empty">No hay días de venta. Utiliza “Agregar venta”.</div>
+                  }
+                </div>
+              </section>
+
+              <section class="rule-section initial-section" aria-labelledby="initial-section-title">
+                <div class="rule-section-heading">
+                  <div><span class="section-icon" aria-hidden="true">I</span><div><small>INVENTARIO</small><h3 id="initial-section-title">Inicial</h3></div></div>
+                  <button type="button" (click)="agregarRegla('inicial')">+ Agregar inicial</button>
+                </div>
+                <p class="section-description">Días que representan la base inicial para el cálculo.</p>
+                <div class="split-rule-list">
+                  @for (regla of reglasIniciales(); track regla) {
+                    <div class="split-rule-row">
+                      <label><span>Día inicial</span><select [(ngModel)]="regla.diaReferencia">@for (dia of dias; track dia.id) { <option [ngValue]="dia.id">{{ dia.nombre }}</option> }</select></label>
+                      <label><span>Porcentaje</span><div class="percentage"><input type="number" min="0" max="100" [(ngModel)]="regla.porcentaje"><b>%</b></div></label>
+                      <button class="remove" type="button" (click)="eliminarRegla(regla)" [disabled]="reglas.length === 1" aria-label="Eliminar día inicial">×</button>
+                    </div>
+                  } @empty {
+                    <div class="section-empty">No hay días iniciales. Utiliza “Agregar inicial”.</div>
+                  }
+                </div>
+              </section>
+            </div>
+            <section class="security-section" aria-labelledby="security-section-title">
+              <div class="rule-section-heading">
+                <div><span class="section-icon" aria-hidden="true">S</span><div><small>COBERTURA ADICIONAL</small><h3 id="security-section-title">Margen de seguridad</h3></div></div>
+                <button type="button" (click)="agregarSeguridad()">+ Agregar seguridad</button>
+              </div>
+              <p class="section-description">Agrega un porcentaje adicional del mismo día de Venta o de cualquier otro día. Ejemplo: Viernes 96%.</p>
+              <div class="security-rule-list">
+                @for (seguridad of seguridades; track $index) {
+                  <div class="security-rule-row">
+                    <label><span>Día de referencia</span><select [(ngModel)]="seguridad.diaReferencia">@for (dia of dias; track dia.id) { <option [ngValue]="dia.id">{{ dia.nombre }}</option> }</select></label>
+                    <label><span>Porcentaje adicional</span><div class="percentage"><input type="number" min="0" max="100" [(ngModel)]="seguridad.porcentaje"><b>%</b></div></label>
+                    <button class="remove" type="button" (click)="eliminarSeguridad($index)" aria-label="Eliminar margen de seguridad">×</button>
+                  </div>
+                } @empty {
+                  <div class="section-empty">Sin margen adicional. La configuración utilizará solamente Venta e Inicial.</div>
+                }
+              </div>
+            </section>
+          }
+
+          @if (paso() === 3) {
+
+            <div class="panel-heading"><span>PASO 3 DE 5</span><h2>Productos de la plantilla</h2><p>Los productos ya configurados para el mismo contexto no pueden seleccionarse.</p></div>
+            <div class="product-tools">
+              <input class="search" type="search" [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" placeholder="Buscar por item, código, descripción o marca">
+              <div><button class="link-button" type="button" (click)="seleccionarDisponibles()">Seleccionar visibles</button><button class="link-button" type="button" (click)="limpiarSeleccion()">Limpiar</button></div>
+            </div>
+            <div class="product-stats" aria-label="Conteo de productos de la plantilla">
+              <article class="total"><small>TOTAL EN PLANTILLA ODBC</small><strong>{{ totalProductosPlantilla() }}</strong><span>productos encontrados</span></article>
+              <article><small>SELECCIONADOS</small><strong>{{ totalSeleccionados() }}</strong><span>para esta configuración</span></article>
+              <article><small>YA CONFIGURADOS</small><strong>{{ totalConfigurados() }}</strong><span>en otra configuración</span></article>
+              <article [class.pending]="totalPendientes() > 0"><small>SIN CONFIGURAR</small><strong>{{ totalPendientes() }}</strong><span>productos pendientes</span></article>
+            </div>
+            @if (filtro()) { <div class="selection-count">Mostrando <strong>{{ productosFiltrados().length }}</strong> de {{ totalProductosPlantilla() }} productos · <strong>{{ totalSeleccionados() }}</strong> seleccionados</div> }
+
+            @if (cargando()) {
+              <div class="empty">Consultando productos por ODBC...</div>
+            } @else {
+              <div class="product-list">
+                @for (producto of productosFiltrados(); track producto.item) {
+                  <label class="product" [class.blocked]="producto.estado === 'configurado'">
+                    <input type="checkbox" [checked]="estaSeleccionado(producto.item)" [disabled]="producto.estado === 'configurado'" (change)="alternarProducto(producto)">
+                    <span class="product-main"><strong>{{ producto.item }} · {{ producto.descripcion }}</strong><small>{{ producto.codigoBarra || 'Sin código' }} · {{ producto.marca || 'Sin marca' }} · Pack {{ producto.pack || '—' }}</small></span>
+                    @if (producto.estado === 'configurado') { <span class="configured">Configuración #{{ producto.idConfiguracion }}</span> }
+                  </label>
+                } @empty { <div class="empty">No se encontraron productos para esta plantilla.</div> }
+              </div>
+            }
+          }
+
+          @if (paso() === 4) {
+            <div class="panel-heading row-heading"><div><span>PASO 4 DE 5 · OPCIONAL</span><h2>Comportamiento por Tipo ABC</h2><p>Agrega días de venta adicionales para productos A, B o C.</p></div><button class="secondary" type="button" (click)="agregarABC()">+ Agregar ABC</button></div>
+            @if (tiposABC.length === 0) {
+              <div class="empty"><strong>Fase 2 sin configurar</strong><span>Los productos usarán solamente las reglas de la Fase 1.</span></div>
+            } @else {
+              <div class="rule-list">
+                @for (tipo of tiposABC; track $index) {
+                  <div class="rule-row abc-row">
+                    <label><span>Tipo</span><select [(ngModel)]="tipo.tipoABC"><option value="A">Tipo A</option><option value="B">Tipo B</option><option value="C">Tipo C</option></select></label>
+                    <label><span>Día adicional</span><select [(ngModel)]="tipo.diaReferencia">@for (dia of dias; track dia.id) { <option [ngValue]="dia.id">{{ dia.nombre }}</option> }</select></label>
+                    <label><span>Porcentaje</span><div class="percentage"><input type="number" min="0" max="100" [(ngModel)]="tipo.porcentaje"><b>%</b></div></label>
+                    <button class="remove" type="button" (click)="eliminarABC($index)" aria-label="Eliminar configuración ABC">×</button>
+                  </div>
+                }
+              </div>
+            }
+          }
+
+          @if (paso() === 5) {
+            <div class="panel-heading"><span>PASO 5 DE 5</span><h2>Revisa antes de guardar</h2><p>La configuración completa se guardará en una sola transacción.</p></div>
+            <div class="summary-grid">
+              <article><small>ENCABEZADO</small><strong>Plantilla {{ encabezado.idPlantilla }}</strong><span>{{ nombreEmpresa(encabezado.empresa) }} · {{ nombreBodega(encabezado.bodega) }}</span><span>{{ nombreDia(encabezado.diaActual) }} · {{ encabezado.frecuencia }}</span></article>
+              <article><small>REGLAS</small><strong>{{ reglas.length }} reglas</strong>@for (regla of reglas; track $index) { <span>{{ nombreDia(regla.diaReferencia) }} · {{ regla.esVenta ? 'Venta' : 'Inicial' }} {{ regla.porcentaje }}%</span> }</article>
+              <article><small>PRODUCTOS</small><strong>{{ totalSeleccionados() }} de {{ totalProductosPlantilla() }} seleccionados</strong><span>{{ totalConfigurados() }} ya configurados · Validados contra ODBC</span></article>
+              <article><small>SEGURIDAD</small><strong>{{ seguridades.length }} márgenes</strong>@for (seguridad of seguridades; track $index) { <span>{{ nombreDia(seguridad.diaReferencia) }} · {{ seguridad.porcentaje }}% adicional</span> }</article>
+              <article><small>FASE 2</small><strong>{{ tiposABC.length }} reglas ABC</strong><span>{{ tiposABC.length ? 'Configuración adicional activa' : 'Sin reglas adicionales' }}</span></article>
+            </div>
+            @if (totalPendientes() > 0) {
+              <div class="pending-alert" role="alert">
+                <span aria-hidden="true">!</span>
+                <div><strong>{{ totalPendientes() }} productos quedarán sin configurar</strong><p>La plantilla contiene {{ totalProductosPlantilla() }} productos: {{ totalSeleccionados() }} serán incluidos ahora y {{ totalConfigurados() }} ya pertenecen a otra configuración para este contexto.</p></div>
+              </div>
+            } @else {
+              <div class="pending-alert complete" role="status">
+                <span aria-hidden="true">✓</span>
+                <div><strong>Todos los productos están cubiertos</strong><p>No quedarán productos pendientes de configuración para esta plantilla y contexto.</p></div>
+              </div>
+            }
+          }
+
+          <div class="actions">
+
+            <button class="cancel" type="button" (click)="paso() === 1 ? cancelar() : anterior()">{{ paso() === 1 ? 'Cancelar' : 'Anterior' }}</button>
+            @if (paso() < 5) { <button class="primary" type="button" (click)="siguiente()">Continuar →</button> }
+            @else { <button class="primary" type="button" (click)="guardar()" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : (idEdicion() ? 'Actualizar configuración' : 'Guardar configuración') }}</button> }
+          </div>
+        </div>
+      </section>
+    }
+  </main>
+</div>
+
+@if (configuracionAEliminar(); as configuracion) {
+  <div class="modal-backdrop" role="presentation" (click)="cancelarEliminar()">
+    <section class="delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description" (click)="$event.stopPropagation()">
+      <div class="warning-icon" aria-hidden="true">!</div>
+      <p class="modal-eyebrow">ACCIÓN IRREVERSIBLE</p>
+      <h2 id="delete-title">¿Eliminar esta configuración?</h2>
+      <p id="delete-description">Se eliminarán permanentemente el encabezado y todos sus registros relacionados.</p>
+      <div class="delete-summary"><strong>Configuración #{{ configuracion.IdConfiguracion }}</strong><span>Plantilla {{ configuracion.IdPlantilla }} · {{ nombreEmpresa(configuracion.Empresa) }}</span><span>{{ nombreBodega(configuracion.Bodega) }} · {{ nombreDia(configuracion.DiaActual) }}</span></div>
+      <div class="cascade-note"><span aria-hidden="true">⌁</span><p><strong>Eliminación en cascada</strong>Seguridad, ABC, productos, reglas y encabezado. Esta acción no se puede deshacer.</p></div>
+      <div class="modal-actions"><button class="modal-cancel" type="button" (click)="cancelarEliminar()" [disabled]="eliminando()">Conservar configuración</button><button class="confirm-delete" type="button" (click)="confirmarEliminar()" [disabled]="eliminando()">{{ eliminando() ? 'Eliminando...' : 'Sí, eliminar permanentemente' }}</button></div>
+    </section>
+  </div>
+}
+
+
+@if (configuracionVisual(); as detalle) {
+  <div class="modal-backdrop" role="presentation" (click)="cerrarVisualizacion()">
+    <section class="view-modal" role="dialog" aria-modal="true" aria-labelledby="view-title" (click)="$event.stopPropagation()">
+      <header class="view-header"><div><p>RESUMEN DE CONFIGURACIÓN</p><h2 id="view-title">Configuración #{{ detalle.encabezado.IdConfiguracion }}</h2></div><button class="modal-close" type="button" (click)="cerrarVisualizacion()" aria-label="Cerrar vista">×</button></header>
+      <div class="context-grid">
+        <article><small>EMPRESA</small><strong>{{ nombreEmpresa(detalle.encabezado.Empresa) }}</strong></article>
+        <article><small>BODEGA</small><strong>{{ nombreBodega(detalle.encabezado.Bodega) }}</strong></article>
+        <article><small>DÍA ACTUAL</small><strong>{{ nombreDia(detalle.encabezado.DiaActual) }}</strong></article>
+        <article><small>PLANTILLA</small><strong>{{ detalle.encabezado.IdPlantilla }}</strong></article>
+      </div>
+      <section class="base-section"><div class="phase-heading"><span>FASE 1</span><h3>Configuración BASE</h3></div><div class="formula-card sale"><small>VENTA</small><strong>{{ ventaBase(detalle) }}</strong></div><div class="formula-card initial"><small>INICIAL</small><strong>{{ inicialBase(detalle) }}</strong></div></section>
+      <section class="security-view-section"><div class="phase-heading"><span>MARGEN</span><h3>Seguridad adicional</h3></div>@if ((detalle.seguridades || []).length) { <div class="formula-card security"><small>DÍAS ADICIONALES</small><strong>{{ seguridadVisual(detalle) }}</strong></div><div class="formula-card security-result"><small>VENTA BASE + SEGURIDAD</small><strong>{{ ventaConSeguridad(detalle) }}</strong></div> } @else { <div class="no-security">Sin margen de seguridad configurado.</div> }</section>
+      <section class="abc-section"><div class="phase-heading"><span>FASE 2</span><h3>Venta final por Tipo ABC</h3></div>
+        @if (tiposVisuales(detalle).length === 0) { <div class="no-abc">Sin reglas ABC. Todos los productos utilizan únicamente la configuración BASE.</div> }
+        @for (tipo of tiposVisuales(detalle); track tipo) { <article class="abc-card"><div class="abc-badge">{{ tipo }}</div><div><small>TIPO {{ tipo }} · VENTA FINAL</small><strong>{{ ventaFinal(detalle, tipo) }}</strong></div></article> }
+      </section>
+      <footer class="view-footer"><span>{{ detalle.detalles.length }} productos asociados</span><button class="modal-cancel" type="button" (click)="cerrarVisualizacion()">Cerrar</button></footer>
+    </section>
+  </div>
+}
