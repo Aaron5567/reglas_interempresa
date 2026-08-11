@@ -54,14 +54,14 @@
               <tbody>
                 @for (configuracion of configuracionesVisibles(); track configuracion.IdConfiguracion) {
                   <tr>
-                    <td><strong>#{{ configuracion.IdConfiguracion }}</strong></td>
+                    <td><strong>#{{ configuracion.IdConfiguracion }}</strong>@if (configuracion.IdConfiguracionOrigen) { <small class="replica-origin">Réplica de #{{ configuracion.IdConfiguracionOrigen }}</small> }</td>
                     <td>{{ configuracion.IdPlantilla }}</td>
                     <td><strong>{{ nombreEmpresa(configuracion.Empresa) }}</strong></td>
                     <td>{{ configuracion.NombreBodega || nombreBodega(configuracion.Bodega) }}</td>
                     <td>{{ nombreDia(configuracion.DiaActual) }}</td>
                     <td>{{ configuracion.Frecuencia }}</td>
                     <td>{{ configuracion.TotalItems }}</td>                    <td><span class="status" [class.off]="!configuracion.Activo">{{ configuracion.Activo ? 'Activa' : 'Inactiva' }}</span></td>
-                    <td class="row-actions"><button class="view-button" type="button" (click)="ver(configuracion)">Ver</button><button class="edit-button" type="button" (click)="editar(configuracion)">Editar</button><button class="link-button" type="button" (click)="cambiarEstado(configuracion)">{{ configuracion.Activo ? 'Desactivar' : 'Activar' }}</button><button class="danger-button" type="button" [hidden]="configuracion.Activo" (click)="solicitarEliminar(configuracion)">Eliminar</button></td>
+                    <td class="row-actions"><button class="view-button" type="button" (click)="ver(configuracion)">Ver</button><button class="replicate-button" type="button" (click)="abrirReplica(configuracion)">Replicar</button><button class="edit-button" type="button" (click)="editar(configuracion)">Editar</button><button class="link-button" type="button" (click)="cambiarEstado(configuracion)">{{ configuracion.Activo ? 'Desactivar' : 'Activar' }}</button><button class="danger-button" type="button" [hidden]="configuracion.Activo" (click)="solicitarEliminar(configuracion)">Eliminar</button></td>
                   </tr>
                 } @empty {
                   <tr><td class="no-filter-results" colspan="9"><strong>Sin coincidencias</strong><span>Prueba otra empresa o plantilla, o limpia los filtros.</span></td></tr>
@@ -246,6 +246,39 @@
       <div class="delete-summary"><strong>Configuración #{{ configuracion.IdConfiguracion }}</strong><span>Plantilla {{ configuracion.IdPlantilla }} · {{ nombreEmpresa(configuracion.Empresa) }}</span><span>{{ nombreBodega(configuracion.Bodega) }} · {{ nombreDia(configuracion.DiaActual) }}</span></div>
       <div class="cascade-note"><span aria-hidden="true">⌁</span><p><strong>Eliminación en cascada</strong>Seguridad, ABC, productos, reglas y encabezado. Esta acción no se puede deshacer.</p></div>
       <div class="modal-actions"><button class="modal-cancel" type="button" (click)="cancelarEliminar()" [disabled]="eliminando()">Conservar configuración</button><button class="confirm-delete" type="button" (click)="confirmarEliminar()" [disabled]="eliminando()">{{ eliminando() ? 'Eliminando...' : 'Sí, eliminar permanentemente' }}</button></div>
+    </section>
+  </div>
+}
+
+
+@if (configuracionAReplicar(); as configuracion) {
+  <div class="modal-backdrop" role="presentation" (click)="cerrarReplica()">
+    <section class="replica-modal" role="dialog" aria-modal="true" aria-labelledby="replica-title" (click)="$event.stopPropagation()">
+      <header class="replica-header">
+        <div><p>REPLICAR CONFIGURACIÓN</p><h2 id="replica-title">Configuración #{{ configuracion.IdConfiguracion }}</h2><span>Plantilla {{ configuracion.IdPlantilla }} · {{ nombreEmpresa(configuracion.Empresa) }}</span></div>
+        <button class="modal-close" type="button" (click)="cerrarReplica()" [disabled]="replicando()" aria-label="Cerrar réplica">×</button>
+      </header>
+      <div class="replica-copy-note"><span aria-hidden="true">⧉</span><p><strong>Copia exacta</strong>Se copiarán encabezado, reglas, productos, Tipo ABC y seguridad. Solo cambiará la bodega y se generará un ID nuevo.</p></div>
+      <div class="replica-tools"><div><strong>{{ bodegasDestinoReplica().size }}</strong><span>bodegas seleccionadas</span></div><button type="button" (click)="seleccionarTodasLasBodegasReplica()" [disabled]="cargandoReplica() || replicando()">Seleccionar disponibles</button></div>
+      @if (cargandoReplica()) {
+        <div class="replica-loading">Consultando bodegas...</div>
+      } @else {
+        <div class="replica-grid">
+          @for (bodega of bodegasReplica(); track bodega.idbodega) {
+            <label class="replica-warehouse" [class.locked]="bodega.disabled" [class.selected]="estaSeleccionadaReplica(bodega.idbodega)">
+              <input type="checkbox" [checked]="estaSeleccionadaReplica(bodega.idbodega)" [disabled]="bodega.disabled || replicando()" (change)="alternarBodegaReplica(bodega)">
+              <span><strong>{{ bodega.bodega }}</strong><small>{{ bodega.idbodega }}</small></span>
+              @if (bodega.estado === 'origen') { <em class="origin">Origen 🔒</em> }
+              @else if (bodega.estado === 'replicada') { <em>Ya replicada #{{ bodega.idConfiguracion }} 🔒</em> }
+              @else { <em class="available">Disponible</em> }
+            </label>
+          } @empty {
+            <div class="replica-loading">No hay bodegas disponibles para esta empresa.</div>
+          }
+        </div>
+      }
+      @if (errorReplica()) { <div class="replica-error" role="alert">{{ errorReplica() }}</div> }
+      <footer class="replica-actions"><button class="modal-cancel" type="button" (click)="cerrarReplica()" [disabled]="replicando()">Cancelar</button><button class="confirm-replica" type="button" (click)="confirmarReplica()" [disabled]="replicando() || cargandoReplica() || bodegasDestinoReplica().size === 0">{{ replicando() ? 'Replicando...' : 'Replicar en ' + bodegasDestinoReplica().size + ' bodega(s)' }}</button></footer>
     </section>
   </div>
 }

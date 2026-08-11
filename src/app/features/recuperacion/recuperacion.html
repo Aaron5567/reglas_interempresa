@@ -1,0 +1,45 @@
+<main class="recovery-page">
+  <section class="recovery-card">
+    <a class="brand" routerLink="/login"><span>IE</span> Portal Interempresa</a>
+
+    @if (restableciendo) {
+      <p class="eyebrow">SEGURIDAD DE LA CUENTA</p>
+      <h1>Nueva contraseña</h1>
+      <p class="intro">Crea una contraseña de 8 a 72 caracteres que incluya mayúscula, minúscula y número.</p>
+
+      @if (!completado()) {
+        <form [formGroup]="passwordForm" (ngSubmit)="restablecer()" novalidate>
+          <label for="new-password">Contraseña nueva</label>
+          <input id="new-password" type="password" formControlName="password" autocomplete="new-password" placeholder="Ingresa la contraseña nueva">
+          @if (passwordForm.controls.password.invalid && passwordForm.controls.password.touched) {
+            <small class="field-error">Debe contener entre 8 y 72 caracteres.</small>
+          }
+
+          <label for="confirm-password">Confirmar contraseña</label>
+          <input id="confirm-password" type="password" formControlName="confirmacion" autocomplete="new-password" placeholder="Repite la contraseña">
+          <button type="submit" [disabled]="loading()">{{ loading() ? 'Actualizando...' : 'Cambiar contraseña' }}</button>
+        </form>
+      }
+    } @else {
+      <p class="eyebrow">RECUPERAR ACCESO</p>
+      <h1>¿Olvidaste tu contraseña?</h1>
+      <p class="intro">Escribe el correo registrado. Si está autorizado, recibirás un enlace que vence en 15 minutos.</p>
+
+      @if (!completado()) {
+        <form [formGroup]="solicitudForm" (ngSubmit)="solicitar()" novalidate>
+          <label for="recovery-email">Correo electrónico</label>
+          <input id="recovery-email" type="email" formControlName="email" autocomplete="email" placeholder="correo@empresa.com">
+          @if (solicitudForm.controls.email.invalid && solicitudForm.controls.email.touched) {
+            <small class="field-error">Ingresa un correo electrónico válido.</small>
+          }
+          <button type="submit" [disabled]="loading()">{{ loading() ? 'Enviando...' : 'Enviar enlace' }}</button>
+        </form>
+      }
+    }
+
+    @if (mensaje()) { <div class="message success" role="status">{{ mensaje() }}</div> }
+    @if (error()) { <div class="message error" role="alert">{{ error() }}</div> }
+
+    <a class="back" routerLink="/login">← Volver al inicio de sesión</a>
+  </section>
+</main>

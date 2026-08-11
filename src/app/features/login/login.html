@@ -17,18 +17,18 @@
       <p class="intro">Ingresa tus credenciales para continuar.</p>
 
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <label for="usuario">Usuario</label>
-        <div class="field" [class.invalid]="form.controls.usuario.invalid && form.controls.usuario.touched">
+        <label for="email">Correo electrónico</label>
+        <div class="field" [class.invalid]="form.controls.email.invalid && form.controls.email.touched">
           <span class="field-icon" aria-hidden="true">@</span>
-          <input id="usuario" type="text" formControlName="usuario" placeholder="Ingresa tu usuario" autocomplete="username">
+          <input id="email" type="email" formControlName="email" placeholder="Ingresa tu correo electrónico" autocomplete="email">
         </div>
-        @if (form.controls.usuario.invalid && form.controls.usuario.touched) {
-          <small class="error">Ingresa tu usuario.</small>
+        @if (form.controls.email.invalid && form.controls.email.touched) {
+          <small class="error">Ingresa un correo electrónico válido.</small>
         }
 
         <div class="password-heading">
           <label for="password">Contraseña</label>
-          <button class="text-button" type="button">¿Olvidaste tu contraseña?</button>
+          <a class="text-button" routerLink="/olvide-contrasena">¿Olvidaste tu contraseña?</a>
         </div>
         <div class="field" [class.invalid]="form.controls.password.invalid && form.controls.password.touched">
           <span class="field-icon lock" aria-hidden="true">●</span>

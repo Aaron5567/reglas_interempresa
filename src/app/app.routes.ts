@@ -8,6 +8,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login').then((m) => m.Login)
   },
   {
+    path: 'olvide-contrasena',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/recuperacion/recuperacion').then((m) => m.Recuperacion)
+  },
+  {
+    path: 'restablecer-contrasena',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/recuperacion/recuperacion').then((m) => m.Recuperacion)
+  },
+  {
     path: 'dashboard',
     canActivate: [authGuard],
     loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard)

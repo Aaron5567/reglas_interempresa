@@ -24,6 +24,19 @@ export interface ConfiguracionResumen {
   TotalItems: number;
   TotalReglas: number;
   NombreBodega?: string;
+  IdConfiguracionOrigen?: number | null;
+}
+
+export interface BodegaReplica extends Bodega {
+  estado: 'origen' | 'replicada' | 'disponible';
+  disabled: boolean;
+  idConfiguracion: number | null;
+}
+
+export interface OpcionesReplica {
+  ok: true;
+  origen: ConfiguracionResumen & { IdConfiguracionOrigenRaiz: number };
+  bodegas: BodegaReplica[];
 }
 
 export interface Bodega {
@@ -88,7 +101,19 @@ export class ConfiguracionService {
     return this.http.get<{ ok: true; configuraciones: ConfiguracionResumen[] }>(`${this.url}/configuraciones`);
   }
 
+  opcionesReplica(id: number): Observable<OpcionesReplica> {
+    return this.http.get<OpcionesReplica>(`${this.url}/configuraciones/${id}/replica-bodegas`);
+  }
+
+  replicar(id: number, bodegas: number[]): Observable<{ ok: true; msg: string; idConfiguracionOrigen: number; replicas: Array<{ idConfiguracion: number; bodega: number }> }> {
+    return this.http.post<{ ok: true; msg: string; idConfiguracionOrigen: number; replicas: Array<{ idConfiguracion: number; bodega: number }> }>(
+      `${this.url}/configuraciones/${id}/replicar`,
+      { bodegas }
+    );
+  }
+
   obtener(id: number): Observable<ConfiguracionCompleta> {
+
     return this.http.get<ConfiguracionCompleta>(this.url + "/configuraciones/" + id);
   }
 

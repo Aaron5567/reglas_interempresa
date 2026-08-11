@@ -27,7 +27,7 @@ label { margin-bottom: .55rem; color: #263d35; font-size: .8rem; font-weight: 75
 .field-icon.lock { font-size: .48rem; }
 input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #1b3029; font: inherit; font-size: .9rem; }
 input::placeholder { color: #a4aaa7; }
-.eye, .text-button { border: 0; background: transparent; color: #6c8452; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 700; }
+.eye, .text-button { border: 0; background: transparent; color: #6c8452; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 700; text-decoration: none; }
 .eye { padding: 1rem; }
 .password-heading { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; }
 .password-heading label { margin: 0; }

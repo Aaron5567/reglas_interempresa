@@ -1,0 +1,20 @@
+:host { display: block; min-height: 100dvh; }
+.recovery-page { display: grid; min-height: 100dvh; place-items: center; padding: 2rem; background: radial-gradient(circle at top left, #e6ecd9, transparent 34%), #f6f5f0; }
+.recovery-card { width: min(100%, 480px); padding: 2.2rem; border: 1px solid #dfe3da; border-radius: 18px; background: rgba(255,255,255,.94); box-shadow: 0 22px 55px rgba(30,55,46,.12); }
+.brand { display: flex; align-items: center; gap: .7rem; margin-bottom: 2.5rem; color: #213d33; font-family: Georgia, serif; font-weight: 700; text-decoration: none; }
+.brand span { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid #78925b; border-radius: 11px; }
+.eyebrow { margin: 0 0 .7rem; color: #718957; font-size: .68rem; font-weight: 850; letter-spacing: .16em; }
+h1 { margin: 0; color: #172c25; font-family: Georgia, serif; font-size: 2.25rem; font-weight: 500; letter-spacing: -.035em; }
+.intro { margin: .8rem 0 2rem; color: #6e7874; font-size: .9rem; line-height: 1.6; }
+form { display: flex; flex-direction: column; }
+label { margin: .8rem 0 .5rem; color: #294139; font-size: .78rem; font-weight: 800; }
+input { height: 50px; padding: 0 .9rem; border: 1px solid #d5dbd4; border-radius: 9px; outline: none; color: #20372f; background: #fff; font: inherit; }
+input:focus { border-color: #78925b; box-shadow: 0 0 0 3px rgba(120,146,91,.13); }
+button { height: 50px; margin-top: 1.4rem; border: 0; border-radius: 9px; color: #fff; background: #1d4135; cursor: pointer; font: inherit; font-weight: 800; }
+button:disabled { cursor: wait; opacity: .7; }
+.field-error { margin-top: .35rem; color: #a33c3c; font-size: .7rem; }
+.message { margin-top: 1.2rem; padding: .85rem 1rem; border-radius: 9px; font-size: .8rem; line-height: 1.5; }
+.message.success { color: #345d31; background: #e9f2e4; }
+.message.error { color: #8c3030; background: #fae9e7; }
+.back { display: block; margin-top: 1.6rem; color: #637c4d; font-size: .78rem; font-weight: 750; text-align: center; text-decoration: none; }
+@media (max-width: 560px) { .recovery-page { padding: 1rem; } .recovery-card { padding: 1.5rem; } h1 { font-size: 1.9rem; } }

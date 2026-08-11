@@ -5,3 +5,39 @@ html, body { min-height: 100%; margin: 0; }
 body { min-width: 320px; background: #f5f4ef; }
 button, input { font-family: inherit; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid rgba(140, 170, 91, .45); outline-offset: 2px; }
+
+.replica-origin { display: block; margin-top: .22rem; color: #786c99; font-size: .56rem; font-weight: 800; }
+.replicate-button { padding: .4rem .65rem; border: 1px solid #c8bde1; border-radius: 7px; color: #51417f; background: #f7f4fc; cursor: pointer; font-size: .72rem; font-weight: 800; }
+.replicate-button:hover { color: #fff; background: #59468b; }
+.replica-modal { width: min(100%, 780px); max-height: 90dvh; overflow: auto; border: 1px solid rgba(255,255,255,.7); border-radius: 19px; background: #fbfaf7; box-shadow: 0 30px 90px rgba(8,28,21,.3); }
+.replica-header { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.4rem 1.6rem; border-bottom: 1px solid #e1e4de; background: rgba(251,250,247,.97); }
+.replica-header p { margin: 0 0 .3rem; color: #76669c; font-size: .6rem; font-weight: 900; letter-spacing: .14em; }
+.replica-header h2 { margin: 0; color: #203c32; font-size: 1.65rem; }
+.replica-header span { display: block; margin-top: .28rem; color: #7b8581; font-size: .7rem; }
+.replica-copy-note { display: flex; align-items: flex-start; gap: .8rem; margin: 1.2rem 1.6rem .8rem; padding: .9rem; border: 1px solid #d8d0e9; border-radius: 10px; color: #5b5075; background: #f4f0fa; }
+.replica-copy-note > span { font-size: 1.3rem; }
+.replica-copy-note p { margin: 0; font-size: .74rem; line-height: 1.5; }
+.replica-copy-note strong { display: block; color: #493b6b; }
+.replica-tools { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem 1.6rem 1rem; }
+.replica-tools div { display: flex; align-items: baseline; gap: .4rem; color: #7b8581; font-size: .7rem; }
+.replica-tools strong { color: #3f335f; font-family: Georgia, serif; font-size: 1.25rem; }
+.replica-tools button { padding: .48rem .7rem; border: 1px solid #c9c0dd; border-radius: 8px; color: #554476; background: #fff; cursor: pointer; font-size: .68rem; font-weight: 800; }
+.replica-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; padding: 0 1.6rem 1.2rem; }
+.replica-warehouse { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; min-width: 0; margin: 0; padding: .85rem; border: 1px solid #dfe3dc; border-radius: 10px; background: #fff; cursor: pointer; }
+.replica-warehouse:hover { border-color: #9989bc; }
+.replica-warehouse.selected { border-color: #7562a4; background: #f5f1fb; box-shadow: 0 0 0 2px rgba(117,98,164,.1); }
+.replica-warehouse.locked { opacity: .62; cursor: not-allowed; background: #f0f1ee; }
+.replica-warehouse input { width: 17px; min-height: 17px; padding: 0; accent-color: #65518f; }
+.replica-warehouse span { min-width: 0; }
+.replica-warehouse strong, .replica-warehouse small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replica-warehouse strong { color: #2d443b; font-size: .76rem; }
+.replica-warehouse small { margin-top: .2rem; color: #8a9390; font-size: .6rem; }
+.replica-warehouse em { color: #776f82; font-size: .57rem; font-style: normal; font-weight: 800; text-align: right; }
+.replica-warehouse em.available { color: #527944; }
+.replica-warehouse em.origin { color: #8a574c; }
+.replica-loading { padding: 2rem; color: #858f8a; text-align: center; font-size: .78rem; }
+.replica-error { margin: 0 1.6rem 1rem; padding: .75rem .9rem; border-radius: 8px; color: #8d2d2d; background: #fbe9e7; font-size: .75rem; }
+.replica-actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: .7rem; padding: 1rem 1.6rem 1.4rem; border-top: 1px solid #e4e6e1; }
+.confirm-replica { min-height: 46px; padding: .7rem .9rem; border: 0; border-radius: 9px; color: #fff; background: #59468b; cursor: pointer; font-size: .76rem; font-weight: 850; box-shadow: 0 8px 18px rgba(89,70,139,.2); }
+.confirm-replica:disabled, .replica-tools button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 650px) { .replica-grid { grid-template-columns: 1fr; } .replica-header, .replica-tools { padding-left: 1rem; padding-right: 1rem; } .replica-grid { padding-left: 1rem; padding-right: 1rem; } .replica-actions { grid-template-columns: 1fr; padding-left: 1rem; padding-right: 1rem; } }

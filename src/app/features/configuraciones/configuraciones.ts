@@ -9,6 +9,7 @@ import {
   ConfiguracionResumen,
   ConfiguracionService,
   Bodega,
+  BodegaReplica,
   ProductoPlantilla,
   ReglaConfiguracion,
   SeguridadConfiguracion,
@@ -56,6 +57,12 @@ export class Configuraciones implements OnInit {
   readonly mensaje = signal('');
   readonly configuracionAEliminar = signal<ConfiguracionResumen | null>(null);
   readonly eliminando = signal(false);
+  readonly configuracionAReplicar = signal<ConfiguracionResumen | null>(null);
+  readonly bodegasReplica = signal<BodegaReplica[]>([]);
+  readonly bodegasDestinoReplica = signal<Set<number>>(new Set());
+  readonly cargandoReplica = signal(false);
+  readonly replicando = signal(false);
+  readonly errorReplica = signal('');
   readonly idEdicion = signal<number | null>(null);
   readonly configuracionVisual = signal<ConfiguracionCompleta | null>(null);
   readonly visualizando = signal(false);
@@ -466,6 +473,72 @@ export class Configuraciones implements OnInit {
         this.cargarConfiguraciones();
       },
       error: (error) => this.error.set(error.error?.msg || 'No fue posible cambiar el estado.')
+    });
+  }
+
+  abrirReplica(configuracion: ConfiguracionResumen): void {
+    this.configuracionAReplicar.set(configuracion);
+    this.bodegasReplica.set([]);
+    this.bodegasDestinoReplica.set(new Set());
+    this.errorReplica.set('');
+    this.cargandoReplica.set(true);
+    this.api.opcionesReplica(configuracion.IdConfiguracion).pipe(
+      finalize(() => this.cargandoReplica.set(false))
+    ).subscribe({
+      next: (respuesta) => this.bodegasReplica.set(respuesta.bodegas),
+      error: (error) => this.errorReplica.set(error.error?.msg || 'No fue posible consultar las bodegas disponibles.')
+    });
+  }
+
+  cerrarReplica(): void {
+    if (this.replicando()) return;
+    this.configuracionAReplicar.set(null);
+    this.bodegasReplica.set([]);
+    this.bodegasDestinoReplica.set(new Set());
+    this.errorReplica.set('');
+  }
+
+  alternarBodegaReplica(bodega: BodegaReplica): void {
+    if (bodega.disabled || this.replicando()) return;
+    const seleccion = new Set(this.bodegasDestinoReplica());
+    if (seleccion.has(bodega.idbodega)) seleccion.delete(bodega.idbodega);
+    else seleccion.add(bodega.idbodega);
+    this.bodegasDestinoReplica.set(seleccion);
+  }
+
+  estaSeleccionadaReplica(idBodega: number): boolean {
+    return this.bodegasDestinoReplica().has(Number(idBodega));
+  }
+
+  seleccionarTodasLasBodegasReplica(): void {
+    const disponibles = this.bodegasReplica()
+      .filter((bodega) => !bodega.disabled)
+      .map((bodega) => Number(bodega.idbodega));
+    this.bodegasDestinoReplica.set(new Set(disponibles));
+  }
+
+  confirmarReplica(): void {
+    const origen = this.configuracionAReplicar();
+    const bodegas = [...this.bodegasDestinoReplica()];
+    if (!origen || this.replicando()) return;
+    if (bodegas.length === 0) {
+      this.errorReplica.set('Selecciona al menos una bodega disponible.');
+      return;
+    }
+
+    this.errorReplica.set('');
+    this.replicando.set(true);
+    this.api.replicar(origen.IdConfiguracion, bodegas).pipe(
+      finalize(() => this.replicando.set(false))
+    ).subscribe({
+      next: (respuesta) => {
+        this.configuracionAReplicar.set(null);
+        this.bodegasReplica.set([]);
+        this.bodegasDestinoReplica.set(new Set());
+        this.mensaje.set(respuesta.msg);
+        this.cargarConfiguraciones();
+      },
+      error: (error) => this.errorReplica.set(error.error?.msg || 'No fue posible replicar la configuración.')
     });
   }
 

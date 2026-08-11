@@ -7,6 +7,7 @@ export interface UsuarioInterempresa {
   id: number;
   iduser: number;
   user: string;
+  email: string;
   usuario: string;
   nombre: string;
   apellido: string;
@@ -47,9 +48,9 @@ export class AuthService {
 
   readonly isAuthenticated = signal(this.hasValidSession());
 
-  login(usuario: string, pass: string): Observable<LoginResponse> {
+  login(email: string, pass: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${environment.apiUrl}/auth/login`, {
-      user: usuario.trim(),
+      email: email.trim().toLowerCase(),
       pass
     }).pipe(
       tap((response) => {
@@ -62,6 +63,19 @@ export class AuthService {
         this.isAuthenticated.set(true);
       })
     );
+  }
+
+  solicitarRecuperacion(email: string): Observable<{ ok: true; msg: string }> {
+    return this.http.post<{ ok: true; msg: string }>(`${environment.apiUrl}/auth/olvide-contrasena`, {
+      email: email.trim().toLowerCase()
+    });
+  }
+
+  restablecerPassword(token: string, pass: string): Observable<{ ok: true; msg: string }> {
+    return this.http.post<{ ok: true; msg: string }>(`${environment.apiUrl}/auth/restablecer-contrasena`, {
+      token,
+      pass
+    });
   }
 
   getToken(): string | null {

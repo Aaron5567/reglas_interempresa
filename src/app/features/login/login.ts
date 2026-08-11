@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
   styleUrl: './login.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -21,9 +21,9 @@ export class Login {
   readonly loading = signal(false);
 
   readonly form = new FormGroup({
-    usuario: new FormControl('', {
+    email: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required]
+      validators: [Validators.required, Validators.email]
     }),
     password: new FormControl('', {
       nonNullable: true,
@@ -42,8 +42,8 @@ export class Login {
     if (this.loading()) return;
     this.loading.set(true);
 
-    const { usuario, password } = this.form.getRawValue();
-    this.auth.login(usuario, password).pipe(
+    const { email, password } = this.form.getRawValue();
+    this.auth.login(email, password).pipe(
       finalize(() => this.loading.set(false))
     ).subscribe({
       next: () => void this.router.navigate(['/dashboard']),
