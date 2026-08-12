@@ -12,7 +12,32 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+export interface ConfiguracionIdentica {
+  idConfiguracion: number;
+  idFamilia: number;
+  totalItems: number;
+  productosSeleccionados: number;
+  productosYaIncluidos: number;
+  productosNuevos: number;
+  totalConfiguracionesFamilia: number;
+  totalReplicas: number;
+  idConfiguracionEditada?: number;
+  replicasDependientes?: number;
+}
+
+export interface RespuestaGuardarConfiguracion {
+  ok: true;
+  msg: string;
+  idConfiguracion: number;
+  unido?: boolean;
+  insertados?: number;
+  configuracionesActualizadas?: number;
+  consolidado?: boolean;
+  idConfiguracionEliminada?: number;
+}
+
 export interface ConfiguracionResumen {
+
   IdConfiguracion: number;
   IdPlantilla: number;
   Empresa: number;
@@ -117,8 +142,15 @@ export class ConfiguracionService {
     return this.http.get<ConfiguracionCompleta>(this.url + "/configuraciones/" + id);
   }
 
-  actualizar(id: number, payload: ConfiguracionPayload): Observable<{ ok: true; msg: string; idConfiguracion: number }> {
-    return this.http.put<{ ok: true; msg: string; idConfiguracion: number }>(this.url + "/configuraciones/" + id, payload);
+  actualizar(id: number, payload: ConfiguracionPayload): Observable<RespuestaGuardarConfiguracion> {
+    return this.http.put<RespuestaGuardarConfiguracion>(this.url + "/configuraciones/" + id, payload);
+  }
+
+  consolidarEdicion(id: number, payload: ConfiguracionPayload): Observable<RespuestaGuardarConfiguracion> {
+    return this.http.put<RespuestaGuardarConfiguracion>(this.url + "/configuraciones/" + id, {
+      ...payload,
+      confirmarConsolidacion: true
+    });
   }
 
   productos(
@@ -139,8 +171,16 @@ export class ConfiguracionService {
     );
   }
 
-  crear(payload: ConfiguracionPayload): Observable<{ ok: true; msg: string; idConfiguracion: number }> {
-    return this.http.post<{ ok: true; msg: string; idConfiguracion: number }>(`${this.url}/configuraciones`, payload);
+  crear(payload: ConfiguracionPayload): Observable<RespuestaGuardarConfiguracion> {
+    return this.http.post<RespuestaGuardarConfiguracion>(`${this.url}/configuraciones`, payload);
+  }
+
+  unirIdentica(payload: ConfiguracionPayload, alcanceUnion: 'bodega' | 'familia'): Observable<RespuestaGuardarConfiguracion> {
+    return this.http.post<RespuestaGuardarConfiguracion>(`${this.url}/configuraciones`, {
+      ...payload,
+      confirmarUnion: true,
+      alcanceUnion
+    });
   }
 
   eliminar(id: number): Observable<{ ok: true; msg: string }> {

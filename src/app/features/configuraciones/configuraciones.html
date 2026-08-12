@@ -4,6 +4,7 @@
     <nav aria-label="Navegación principal">
       <a routerLink="/dashboard" routerLinkActive="active"><span aria-hidden="true">▦</span> Dashboard</a>
       <a routerLink="/configuraciones" routerLinkActive="active" aria-current="page"><span aria-hidden="true">⌘</span> Configuraciones</a>
+      <a routerLink="/pendientes" routerLinkActive="active"><span aria-hidden="true">◎</span> Pendientes</a>
       <a routerLink="/perfil" routerLinkActive="active"><span aria-hidden="true">●</span> Perfil</a>
     </nav>
     <button class="logout" type="button" (click)="logout()"><span aria-hidden="true">↪</span> Logout</button>
@@ -235,6 +236,51 @@
     }
   </main>
 </div>
+
+@if (configuracionIdentica(); as existente) {
+  <div class="modal-backdrop" role="presentation" (click)="cancelarUnion()">
+    <section class="merge-modal" role="alertdialog" aria-modal="true" aria-labelledby="merge-title" (click)="$event.stopPropagation()">
+      <div class="merge-icon" aria-hidden="true">⇢</div>
+      <p class="merge-eyebrow">CONFIGURACIÓN EQUIVALENTE DETECTADA</p>
+      <h2 id="merge-title">Ya existe la configuración #{{ existente.idConfiguracion }}</h2>
+      <p>El encabezado, Venta, Inicial, Seguridad y Tipo ABC son idénticos. No es necesario crear otro ID.</p>
+      <div class="merge-summary">
+        <article><small>CONFIGURACIÓN DESTINO</small><strong>#{{ existente.idConfiguracion }}</strong><span>Familia #{{ existente.idFamilia }}</span></article>
+        <article><small>PRODUCTOS ACTUALES</small><strong>{{ existente.totalItems }}</strong><span>ya asociados</span></article>
+        <article><small>SELECCIONADOS</small><strong>{{ existente.productosSeleccionados }}</strong><span>{{ existente.productosNuevos }} nuevos</span></article>
+        <article><small>RÉPLICAS</small><strong>{{ existente.totalReplicas }}</strong><span>bodegas adicionales</span></article>
+      </div>
+      <div class="merge-explanation"><strong>¿Dónde deseas agregar los productos?</strong><span>Se validará que ningún artículo pertenezca a otra configuración del mismo día.</span></div>
+      <div class="merge-scopes">
+        <label [class.active]="alcanceUnion() === 'bodega'"><input type="radio" name="alcanceUnion" value="bodega" [ngModel]="alcanceUnion()" (ngModelChange)="alcanceUnion.set($event)"><span><strong>Solo esta bodega</strong>Agrega los productos únicamente a la configuración #{{ existente.idConfiguracion }}.</span></label>
+        <label [class.active]="alcanceUnion() === 'familia'" [class.disabled]="existente.totalReplicas === 0"><input type="radio" name="alcanceUnion" value="familia" [ngModel]="alcanceUnion()" (ngModelChange)="alcanceUnion.set($event)" [disabled]="existente.totalReplicas === 0"><span><strong>Toda la familia</strong>Agrega los productos en las {{ existente.totalConfiguracionesFamilia }} configuraciones equivalentes.</span></label>
+      </div>
+      @if (existente.productosYaIncluidos) { <div class="merge-note">{{ existente.productosYaIncluidos }} de los productos seleccionados ya pertenecen a #{{ existente.idConfiguracion }} y no se duplicarán.</div> }
+      @if (errorUnion()) { <div class="merge-error" role="alert">{{ errorUnion() }}</div> }
+      <div class="merge-actions"><button class="modal-cancel" type="button" (click)="cancelarUnion()" [disabled]="uniendoConfiguracion()">Volver a revisar</button><button class="confirm-merge" type="button" (click)="confirmarUnion()" [disabled]="uniendoConfiguracion()">{{ uniendoConfiguracion() ? 'Agregando productos...' : 'Agregar a configuración #' + existente.idConfiguracion }}</button></div>
+    </section>
+  </div>
+}
+
+@if (configuracionIdenticaEdicion(); as existente) {
+  <div class="modal-backdrop" role="presentation" (click)="cancelarConsolidacion()">
+    <section class="merge-modal consolidation-modal" role="alertdialog" aria-modal="true" aria-labelledby="consolidation-title" (click)="$event.stopPropagation()">
+      <div class="merge-icon" aria-hidden="true">⇉</div>
+      <p class="merge-eyebrow">DUPLICADO GENERADO POR LA EDICIÓN</p>
+      <h2 id="consolidation-title">Este cambio iguala dos configuraciones</h2>
+      <p>Al eliminar la diferencia, ambas configuraciones representarían exactamente el mismo comportamiento.</p>
+      <div class="consolidation-route"><article><small>CONFIGURACIÓN EDITADA</small><strong>#{{ existente.idConfiguracionEditada }}</strong><span>se eliminará</span></article><b aria-hidden="true">→</b><article><small>CONFIGURACIÓN EXISTENTE</small><strong>#{{ existente.idConfiguracion }}</strong><span>Familia #{{ existente.idFamilia }}</span></article></div>
+      <div class="merge-summary consolidation-summary"><article><small>PRODUCTOS DESTINO</small><strong>{{ existente.totalItems }}</strong><span>actualmente en #{{ existente.idConfiguracion }}</span></article><article><small>PRODUCTOS A REVISAR</small><strong>{{ existente.productosSeleccionados }}</strong><span>procedentes de la edición</span></article></div>
+      @if (existente.replicasDependientes) {
+        <div class="consolidation-blocked"><strong>No puede consolidarse automáticamente</strong><span>La configuración #{{ existente.idConfiguracionEditada }} es origen de {{ existente.replicasDependientes }} réplica(s). Primero debe consolidarse la familia completa para no dejar referencias huérfanas.</span></div>
+      } @else {
+        <div class="consolidation-warning"><strong>Consolidación permanente</strong><span>Los productos exclusivos pasarán a #{{ existente.idConfiguracion }} y la configuración #{{ existente.idConfiguracionEditada }} será eliminada junto con sus reglas. La operación se revertirá completa si aparece un conflicto.</span></div>
+      }
+      @if (errorConsolidacion()) { <div class="merge-error" role="alert">{{ errorConsolidacion() }}</div> }
+      <div class="merge-actions"><button class="modal-cancel" type="button" (click)="cancelarConsolidacion()" [disabled]="consolidandoEdicion()">Volver a editar</button><button class="confirm-merge" type="button" (click)="confirmarConsolidacion()" [disabled]="consolidandoEdicion() || !!existente.replicasDependientes">{{ consolidandoEdicion() ? 'Consolidando...' : 'Consolidar en #' + existente.idConfiguracion }}</button></div>
+    </section>
+  </div>
+}
 
 @if (configuracionAEliminar(); as configuracion) {
   <div class="modal-backdrop" role="presentation" (click)="cancelarEliminar()">

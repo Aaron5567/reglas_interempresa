@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import {
   ConfiguracionPayload,
   ConfiguracionCompleta,
+  ConfiguracionIdentica,
   ConfiguracionResumen,
   ConfiguracionService,
   Bodega,
@@ -53,6 +54,18 @@ export class Configuraciones implements OnInit {
   readonly paso = signal(1);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
+  readonly configuracionIdentica = signal<ConfiguracionIdentica | null>(null);
+  readonly alcanceUnion = signal<'bodega' | 'familia'>('bodega');
+  readonly uniendoConfiguracion = signal(false);
+  readonly errorUnion = signal('');
+  private payloadUnionPendiente: ConfiguracionPayload | null = null;
+  readonly configuracionIdenticaEdicion = signal<ConfiguracionIdentica | null>(null);
+  readonly consolidandoEdicion = signal(false);
+  readonly errorConsolidacion = signal('');
+  private payloadConsolidacionPendiente: ConfiguracionPayload | null = null;
+  private idConsolidacionOrigen: number | null = null;
+
+
   readonly error = signal('');
   readonly mensaje = signal('');
   readonly configuracionAEliminar = signal<ConfiguracionResumen | null>(null);
@@ -126,14 +139,14 @@ export class Configuraciones implements OnInit {
   });
 
   readonly productosFiltrados = computed(() => {
-    const termino = this.filtro().trim().toLowerCase();
+    const termino = this.normalizarBusqueda(this.filtro());
     if (!termino) return this.productos();
-    return this.productos().filter((producto) =>
-      String(producto.item).includes(termino)
-      || producto.codigoBarra.toLowerCase().includes(termino)
-      || producto.descripcion.toLowerCase().includes(termino)
-      || producto.marca.toLowerCase().includes(termino)
-    );
+    return this.productos().filter((producto) => [
+      producto.item,
+      producto.codigoBarra,
+      producto.descripcion,
+      producto.marca
+    ].some((valor) => this.normalizarBusqueda(valor).includes(termino)));
   });
 
   readonly totalProductosPlantilla = computed(() => this.productos().length);
@@ -443,29 +456,104 @@ export class Configuraciones implements OnInit {
 
   guardar(): void {
     if (this.guardando()) return;
-    this.error.set("");
+    this.error.set('');
     this.guardando.set(true);
     const id = this.idEdicion();
-    const solicitud = id === null
-      ? this.api.crear(this.crearPayload())
-      : this.api.actualizar(id, this.crearPayload());
+    const payload = this.crearPayload();
+    const solicitud = id === null ? this.api.crear(payload) : this.api.actualizar(id, payload);
 
     solicitud.pipe(finalize(() => this.guardando.set(false))).subscribe({
       next: (respuesta) => {
         this.mensaje.set(
           id === null
-            ? "Configuración #" + respuesta.idConfiguracion + " creada correctamente."
-            : "Configuración #" + respuesta.idConfiguracion + " actualizada correctamente."
+            ? 'Configuración #' + respuesta.idConfiguracion + ' creada correctamente.'
+            : 'Configuración #' + respuesta.idConfiguracion + ' actualizada correctamente.'
         );
         this.idEdicion.set(null);
-        this.vista.set("lista");
+        this.vista.set('lista');
         this.cargarConfiguraciones();
       },
-      error: (error) => this.error.set(error.error?.msg || "No fue posible guardar la configuración.")
+      error: (error) => {
+        if (id === null && error.error?.codigo === 'CONFIGURACION_IDENTICA' && error.error?.configuracion) {
+          this.payloadUnionPendiente = payload;
+          this.configuracionIdentica.set(error.error.configuracion);
+          this.alcanceUnion.set('bodega');
+          this.errorUnion.set('');
+          return;
+        }
+        if (id !== null && error.error?.codigo === 'CONFIGURACION_IDENTICA_EDICION' && error.error?.configuracion) {
+          this.payloadConsolidacionPendiente = payload;
+          this.idConsolidacionOrigen = id;
+          this.configuracionIdenticaEdicion.set(error.error.configuracion);
+          this.errorConsolidacion.set('');
+          return;
+        }
+        this.error.set(error.error?.msg || 'No fue posible guardar la configuración.');
+      }
+    });
+  }
+
+  cancelarUnion(): void {
+    if (this.uniendoConfiguracion()) return;
+    this.configuracionIdentica.set(null);
+    this.payloadUnionPendiente = null;
+    this.errorUnion.set('');
+  }
+
+  confirmarUnion(): void {
+    const existente = this.configuracionIdentica();
+    const payload = this.payloadUnionPendiente;
+    if (!existente || !payload || this.uniendoConfiguracion()) return;
+    this.errorUnion.set('');
+    this.uniendoConfiguracion.set(true);
+    this.api.unirIdentica(payload, this.alcanceUnion()).pipe(
+      finalize(() => this.uniendoConfiguracion.set(false))
+    ).subscribe({
+      next: (respuesta) => {
+        this.configuracionIdentica.set(null);
+        this.payloadUnionPendiente = null;
+        this.mensaje.set(respuesta.msg + '. Configuración #' + respuesta.idConfiguracion + '.');
+        this.idEdicion.set(null);
+        this.vista.set('lista');
+        this.cargarConfiguraciones();
+      },
+      error: (error) => this.errorUnion.set(error.error?.msg || 'No fue posible agregar los productos a la configuración existente.')
+    });
+  }
+
+  cancelarConsolidacion(): void {
+    if (this.consolidandoEdicion()) return;
+    this.configuracionIdenticaEdicion.set(null);
+    this.payloadConsolidacionPendiente = null;
+    this.idConsolidacionOrigen = null;
+    this.errorConsolidacion.set('');
+  }
+
+  confirmarConsolidacion(): void {
+    const existente = this.configuracionIdenticaEdicion();
+    const payload = this.payloadConsolidacionPendiente;
+    const idOrigen = this.idConsolidacionOrigen;
+    if (!existente || !payload || !idOrigen || this.consolidandoEdicion() || Number(existente.replicasDependientes) > 0) return;
+    this.errorConsolidacion.set('');
+    this.consolidandoEdicion.set(true);
+    this.api.consolidarEdicion(idOrigen, payload).pipe(
+      finalize(() => this.consolidandoEdicion.set(false))
+    ).subscribe({
+      next: (respuesta) => {
+        this.configuracionIdenticaEdicion.set(null);
+        this.payloadConsolidacionPendiente = null;
+        this.idConsolidacionOrigen = null;
+        this.mensaje.set(respuesta.msg);
+        this.idEdicion.set(null);
+        this.vista.set('lista');
+        this.cargarConfiguraciones();
+      },
+      error: (error) => this.errorConsolidacion.set(error.error?.msg || 'No fue posible consolidar las configuraciones.')
     });
   }
 
   cambiarEstado(configuracion: ConfiguracionResumen): void {
+
     this.error.set('');
     this.api.cambiarEstado(configuracion.IdConfiguracion, !Boolean(configuracion.Activo)).subscribe({
       next: (respuesta) => {
@@ -644,7 +732,16 @@ export class Configuraciones implements OnInit {
     return true;
   }
 
+  private normalizarBusqueda(valor: unknown): string {
+    return String(valor ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+  }
+
   private crearPayload(): ConfiguracionPayload {
+
     return {
       encabezado: {
         idPlantilla: Number(this.encabezado.idPlantilla),

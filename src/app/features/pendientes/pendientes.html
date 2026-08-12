@@ -1,0 +1,162 @@
+<div class="shell">
+  <aside>
+    <div class="logo"><span>IE</span><strong>Interempresa</strong></div>
+    <nav aria-label="Navegación principal">
+      <a routerLink="/dashboard" routerLinkActive="active"><span aria-hidden="true">▦</span> Dashboard</a>
+      <a routerLink="/configuraciones" routerLinkActive="active"><span aria-hidden="true">⌘</span> Configuraciones</a>
+      <a routerLink="/pendientes" routerLinkActive="active" aria-current="page"><span aria-hidden="true">◎</span> Pendientes</a>
+      <a routerLink="/perfil" routerLinkActive="active"><span aria-hidden="true">●</span> Perfil</a>
+    </nav>
+    <button class="logout" type="button" (click)="logout()"><span aria-hidden="true">↪</span> Logout</button>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div><p>CONTROL DE PLANTILLAS</p><h1>Productos pendientes</h1></div>
+      <div class="avatar">{{ (usuario?.nombre || usuario?.usuario || 'U').slice(0, 2).toUpperCase() }}</div>
+    </header>
+
+    @if (mensaje()) { <div class="notice success" role="status">{{ mensaje() }}</div> }
+    @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+
+    <section class="heading"><span>COMPARACIÓN ODBC</span><h2>Detecta cambios sin asignar automáticamente</h2><p>Compara cada Item de la plantilla contra las configuraciones activas por empresa, bodega y día.</p></section>
+
+    <div class="analysis-mode" role="group" aria-label="Tipo de análisis"><button type="button" [class.active]="vistaAnalisis() === 'semanal'" (click)="cambiarVista('semanal')"><strong>Resumen semanal</strong><span>Productos configurados en cualquier día</span></button><button type="button" [class.active]="vistaAnalisis() === 'diaria'" (click)="cambiarVista('diaria')"><strong>Detalle por día</strong><span>Asignación informativa del día seleccionado</span></button></div>
+
+    <section class="filters" [class.weekly]="vistaAnalisis() === 'semanal'">
+
+      <label><span>Empresa</span><select [ngModel]="empresa()" (ngModelChange)="cambiarEmpresa($event)">@for (item of empresas; track item.id) { <option [ngValue]="item.id">{{ item.id }} — {{ item.nombre }}</option> }</select></label>
+      <label><span>Plantilla</span><select [ngModel]="idPlantilla()" (ngModelChange)="idPlantilla.set($event); limpiarAnalisis()"><option [ngValue]="null" disabled>Selecciona una plantilla</option>@for (plantilla of plantillas(); track plantilla) { <option [ngValue]="plantilla">{{ plantilla }}</option> }</select></label>
+      @if (vistaAnalisis() === 'diaria') { <label><span>Día</span><select [ngModel]="dia()" (ngModelChange)="dia.set($event); limpiarAnalisis()">@for (item of dias; track item.id) { <option [ngValue]="item.id">{{ item.nombre }}</option> }</select></label> }
+      <button type="button" (click)="analizar()" [disabled]="!idPlantilla() || cargando()">{{ cargando() ? 'Comparando...' : 'Analizar plantilla' }}</button>
+    </section>
+
+    @if (vistaAnalisis() === 'diaria' && cobertura(); as resultado) {
+      <section class="stats">
+        <article><small>PRODUCTOS ODBC</small><strong>{{ resultado.totalPlantilla }}</strong><span>Plantilla {{ resultado.idPlantilla }}</span></article>
+        <article><small>BODEGAS ANALIZADAS</small><strong>{{ resultado.bodegas.length }}</strong><span>{{ nombreEmpresa(resultado.empresa) }}</span></article>
+        <article class="complete"><small>COBERTURA TOTAL DEL DÍA</small><strong>{{ bodegasCompletas() }}</strong><span>Sin productos pendientes</span></article>
+        <article class="pending"><small>SIN ASIGNACIÓN DEL DÍA</small><strong>{{ totalPendientesGlobal() }}</strong><span>Dato informativo, no implica un error</span></article>
+      </section>
+
+      <section class="coverage-card">
+        <header><div><span>MATRIZ DEL DÍA</span><h3>{{ nombreDia(resultado.dia) }}</h3></div><small>Consulta: {{ resultado.fechaConsulta | date:'short' }}</small></header>
+        <div class="table-scroll"><table><thead><tr><th>Bodega</th><th>Configuraciones</th><th>Cobertura</th><th>Sin asignación</th><th>Alertas</th><th></th></tr></thead><tbody>
+          @for (bodega of resultado.bodegas; track bodega.bodega) {
+            <tr>
+              <td><strong>{{ bodega.nombreBodega }}</strong><small>{{ bodega.bodega }}</small></td>
+              <td><div class="families">@for (configuracion of bodega.configuraciones; track configuracion.idConfiguracion) { <span>#{{ configuracion.idConfiguracion }} · {{ configuracion.frecuencia }}</span> }</div></td>
+              <td><div class="coverage-value"><strong>{{ bodega.configurados }} / {{ bodega.totalPlantilla }}</strong><span>{{ bodega.porcentaje }}%</span></div><div class="track"><i [style.width.%]="bodega.porcentaje"></i></div></td>
+              <td><span class="pending-badge" [class.zero]="bodega.pendientes === 0">{{ bodega.pendientes === 0 ? 'Cobertura total' : 'Sin asignar ' + bodega.pendientes }}</span></td>
+              <td><div class="warnings">@if (bodega.duplicados) { <span>{{ bodega.duplicados }} duplicados</span> } @if (bodega.fueraPlantilla) { <span>{{ bodega.fueraPlantilla }} retirados</span> } @if (!bodega.duplicados && !bodega.fueraPlantilla) { <small>Sin alertas</small> }</div></td>
+              <td><button class="review" type="button" (click)="revisar(bodega)">Revisar</button></td>
+            </tr>
+          } @empty { <tr><td colspan="6" class="empty">No hay configuraciones activas para esta combinación.</td></tr> }
+        </tbody></table></div>
+      </section>
+    } @else if (vistaAnalisis() === 'diaria' && !cargando()) {
+      <section class="start-state"><span>◎</span><h3>Selecciona empresa, plantilla y día</h3><p>El análisis consultará ODBC y comparará los códigos Item, no solamente las cantidades.</p></section>
+    }
+
+    @if (vistaAnalisis() === 'semanal' && coberturaSemanal(); as semana) {
+      <section class="stats weekly-stats">
+        <article><small>PRODUCTOS ODBC</small><strong>{{ semana.totalPlantilla }}</strong><span>Plantilla {{ semana.idPlantilla }}</span></article>
+        <article><small>BODEGAS ANALIZADAS</small><strong>{{ semana.resumen.bodegasAnalizadas }}</strong><span>{{ nombreEmpresa(semana.empresa) }}</span></article>
+        <article class="complete"><small>BODEGAS COMPLETAS</small><strong>{{ semana.resumen.bodegasCompletas }}</strong><span>Sin pendientes globales</span></article>
+        <article class="pending"><small>PENDIENTES POR BODEGA</small><strong>{{ semana.resumen.pendientesGlobalesAcumulados }}</strong><span>{{ semana.resumen.productosPendientesEnAlgunaBodega }} productos únicos afectados</span></article>
+        <article class="company-gap"><small>SIN CONFIGURACIÓN EN LA EMPRESA</small><strong>{{ semana.resumen.productosSinConfiguracionEnEmpresa }}</strong><span>No aparecen en ninguna bodega ni día</span></article>
+      </section>
+      <section class="weekly-card">
+        <header><div><span>MATRIZ SEMANAL CONSOLIDADA</span><h3>Cobertura por bodega</h3></div><small>“Sin asignación” por día es informativo. “Pendiente global” significa que el producto no aparece en ningún día.</small></header>
+        <div class="table-scroll"><table class="weekly-table"><thead><tr><th>Bodega</th>@for (diaItem of dias; track diaItem.id) { <th>{{ diaItem.nombre.slice(0,3) }}</th> }<th>Cobertura global</th><th>Pendiente global</th><th></th></tr></thead><tbody>
+          @for (bodega of semana.bodegas; track bodega.bodega) { <tr><td><strong>{{ bodega.nombreBodega }}</strong><small>{{ bodega.bodega }}</small></td>@for (datoDia of bodega.dias; track datoDia.dia) { <td><button class="day-coverage" type="button" [class.full]="datoDia.sinAsignacion === 0" [class.empty]="datoDia.configurados === 0" [title]="datoDia.sinAsignacion + ' productos sin asignación el ' + nombreDia(datoDia.dia)"><strong>{{ datoDia.configurados }}/{{ bodega.totalPlantilla }}</strong><small>{{ datoDia.porcentaje }}%</small></button></td> }<td><div class="global-coverage"><strong>{{ bodega.configuradosGlobales }}/{{ bodega.totalPlantilla }}</strong><span>{{ bodega.porcentajeGlobal }}%</span><i><b [style.width.%]="bodega.porcentajeGlobal"></b></i></div></td><td><span class="global-pending" [class.zero]="bodega.pendientesGlobales === 0">{{ bodega.pendientesGlobales === 0 ? 'Completa' : bodega.pendientesGlobales + ' productos' }}</span></td><td><button class="review" type="button" (click)="abrirDetalleSemanal(bodega)">Ver matriz</button></td></tr> }
+          @empty { <tr><td colspan="11" class="empty">No hay configuraciones activas para esta plantilla.</td></tr> }
+        </tbody></table></div>
+      </section>
+    } @else if (vistaAnalisis() === 'semanal' && !cargando()) {
+      <section class="start-state"><span>▦</span><h3>Resumen semanal consolidado</h3><p>Analiza la unión de lunes a domingo para separar los pendientes globales de los productos que simplemente no se utilizan un día específico.</p></section>
+    }
+
+  </main>
+</div>
+
+@if (detalleSemanal(); as bodegaSemana) {
+  <div class="modal-backdrop" role="presentation" (click)="cerrarDetalleSemanal()">
+    <section class="weekly-detail-modal" role="dialog" aria-modal="true" aria-labelledby="weekly-detail-title" (click)="$event.stopPropagation()">
+      <header><div><p>MATRIZ POR PRODUCTO</p><h2 id="weekly-detail-title">{{ bodegaSemana.nombreBodega }}</h2><span>Plantilla {{ idPlantilla() }} · {{ bodegaSemana.configuradosGlobales }} de {{ bodegaSemana.totalPlantilla }} configurados en la semana</span></div><button type="button" (click)="cerrarDetalleSemanal()">×</button></header>
+      <div class="weekly-detail-tools"><label><span>BUSCAR PRODUCTO</span><input type="search" [ngModel]="filtroDetalleSemanal()" (ngModelChange)="filtroDetalleSemanal.set($event)" placeholder="Item, código, descripción o marca"></label><label class="pending-only"><input type="checkbox" [ngModel]="soloPendientesGlobales()" (ngModelChange)="soloPendientesGlobales.set($event)"><span>Mostrar solo pendientes globales</span></label><small>{{ productosDetalleSemanal().length }} productos visibles</small></div>
+      <div class="weekly-product-table"><table><thead><tr><th>Producto</th>@for (diaItem of dias; track diaItem.id) { <th>{{ diaItem.nombre.slice(0,3) }}</th> }<th>Estado semanal</th></tr></thead><tbody>@for (producto of productosDetalleSemanal(); track producto.item) { <tr><td><strong>{{ producto.descripcion || 'Sin descripción' }}</strong><small>Item {{ producto.item }} · {{ producto.codigoBarra || 'Sin código' }} · {{ producto.marca || 'Sin marca' }}</small></td>@for (estadoDia of producto.dias; track estadoDia.dia) { <td><div class="day-configs" [class.assigned]="estadoDia.configuraciones.length">@if (estadoDia.configuraciones.length) { @for (id of estadoDia.configuraciones; track id) { <span>#{{ id }}</span> } } @else { <span>—</span> }</div></td> }<td><span class="weekly-status" [class.pending]="!producto.configuradoGlobal">{{ producto.configuradoGlobal ? 'Configurado' : 'Pendiente global' }}</span></td></tr> } @empty { <tr><td colspan="9" class="empty">No hay productos que coincidan con el filtro.</td></tr> }</tbody></table></div>
+      <footer><span>Los guiones indican que el producto no tiene asignación ese día.</span><button type="button" (click)="cerrarDetalleSemanal()">Cerrar</button></footer>
+    </section>
+  </div>
+}
+
+@if (cargandoDetalle()) { <div class="modal-backdrop"><div class="loading-card">Consultando productos pendientes...</div></div> }
+
+@if (detalle(); as revision) {
+  <div class="modal-backdrop" role="presentation" (click)="cerrarDetalle()">
+    <section class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title" (click)="$event.stopPropagation()">
+      <header class="detail-header"><div><p>ASIGNACIÓN MANUAL</p><h2 id="detail-title">{{ revision.contexto.nombreBodega }} · {{ nombreDia(revision.contexto.dia) }}</h2><span>Plantilla {{ revision.contexto.idPlantilla }} · {{ revision.pendientes.length }} productos pendientes</span></div><button type="button" (click)="cerrarDetalle()" [disabled]="aplicando()">×</button></header>
+
+      @if (revision.duplicados.length || revision.fueraPlantilla.length) {
+        <div class="data-alert"><strong>Alertas detectadas</strong><span>{{ revision.duplicados.length }} productos duplicados · {{ revision.fueraPlantilla.length }} productos retirados de ODBC</span></div>
+      }
+
+            <section class="candidate-section"><div><small>CONFIGURACIONES DISPONIBLES</small><p>Selecciona una tarjeta para revisar sus reglas antes de asignar.</p></div><div class="candidate-list">@for (configuracion of revision.configuraciones; track configuracion.idConfiguracion) { <button type="button" [class.active]="idResumenSeleccionado() === configuracion.idConfiguracion" (click)="verResumenConfiguracion(configuracion.idConfiguracion)"><strong>#{{ configuracion.idConfiguracion }}</strong>{{ configuracion.frecuencia }} · Familia #{{ configuracion.idFamilia }} · {{ configuracion.totalItems }} items</button> }</div></section>
+
+      @if (cargandoResumen()) { <section class="summary-loading">Consultando reglas de la configuración seleccionada...</section> }
+      @if (resumenSeleccionado(); as resumen) {
+        <section class="configuration-summary">
+          <header><div><small>RESUMEN DE LA FAMILIA</small><h3>Configuración #{{ resumen.encabezado.IdConfiguracion }} · Familia #{{ familiaResumen(resumen.encabezado.IdConfiguracion) }}</h3></div><span>{{ resumen.encabezado.Frecuencia }} · {{ resumen.detalles.length }} productos</span></header>
+          <div class="summary-columns">
+            <article class="summary-base"><div class="summary-title"><small>FASE 1</small><strong>Configuración BASE</strong></div><div class="summary-formula sale"><small>VENTA</small><strong>{{ ventaBase(resumen) }}</strong></div><div class="summary-formula initial"><small>INICIAL</small><strong>{{ inicialBase(resumen) }}</strong></div></article>
+            <article class="summary-security"><div class="summary-title"><small>MARGEN</small><strong>Seguridad adicional</strong></div>@if (resumen.seguridades.length) { <div class="summary-formula security"><small>DÍAS ADICIONALES</small><strong>{{ seguridadVisual(resumen) }}</strong></div><div class="summary-formula security-total"><small>VENTA BASE + SEGURIDAD</small><strong>{{ ventaConSeguridad(resumen) }}</strong></div> } @else { <p>Sin margen de seguridad.</p> }</article>
+          </div>
+          <div class="summary-abc"><div class="summary-title"><small>FASE 2</small><strong>Venta final por Tipo ABC</strong></div>@if (!tiposVisuales(resumen).length) { <p>Sin reglas ABC. Utiliza solamente la configuración BASE.</p> } @for (tipo of tiposVisuales(resumen); track tipo) { <div class="summary-abc-row"><b>{{ tipo }}</b><span><small>TIPO {{ tipo }} · VENTA FINAL</small><strong>{{ ventaFinal(resumen, tipo) }}</strong></span></div> }</div>
+        </section>
+      }
+
+
+      <section class="products-section"><header><div><small>PASO 1</small><h3>Asignar productos</h3></div><span>{{ totalProductosAsignados() }} de {{ revision.pendientes.length }} seleccionados</span></header>
+        @if (revision.pendientes.length) {
+          <div class="pending-search-row"><label><span>BUSCAR PRODUCTO</span><input type="search" [ngModel]="filtroProductos()" (ngModelChange)="filtroProductos.set($event)" placeholder="Buscar por item, código, descripción o marca"></label><small>Mostrando <strong>{{ productosPendientesFiltrados().length }}</strong> de {{ revision.pendientes.length }}</small>@if (filtroProductos()) { <button type="button" (click)="filtroProductos.set('')">Limpiar</button> }</div>
+          <div class="pending-products">@for (producto of productosPendientesFiltrados(); track producto.item) {
+            <article><div class="product-data"><strong>{{ producto.descripcion || 'Producto sin descripción' }}</strong><span>Item {{ producto.item }} · {{ producto.codigoBarra || 'Sin código de barra' }} · {{ producto.marca || 'Sin marca' }}</span></div><select [ngModel]="asignaciones[producto.item]" (ngModelChange)="cambiarAsignacion(producto.item, $event)"><option [ngValue]="null">Sin asignar</option>@for (configuracion of revision.configuraciones; track configuracion.idConfiguracion) { <option [ngValue]="configuracion.idConfiguracion">#{{ configuracion.idConfiguracion }} · {{ configuracion.frecuencia }} · Familia #{{ configuracion.idFamilia }}</option> }</select></article>
+          } @empty { <div class="filter-empty">No se encontraron productos con ese criterio.</div> }</div>
+        } @else { <div class="complete-state">Todos los productos ODBC ya están asignados para esta bodega y día.</div> }
+      </section>
+
+      @if (revision.pendientes.length) {
+        <section class="scope-section"><header><small>PASO 2</small><h3>Elegir alcance</h3></header><div class="scope-options">
+          <label [class.active]="alcance() === 'bodega'"><input type="radio" name="alcance" value="bodega" [ngModel]="alcance()" (ngModelChange)="cambiarAlcance($event)"><span><strong>Solo esta bodega</strong>Aplica únicamente sobre {{ revision.contexto.nombreBodega }}.</span></label>
+          <label [class.active]="alcance() === 'seleccionadas'"><input type="radio" name="alcance" value="seleccionadas" [ngModel]="alcance()" (ngModelChange)="cambiarAlcance($event)"><span><strong>Grupo de bodegas</strong>Selecciona manualmente las bodegas destino.</span></label>
+          <label [class.active]="alcance() === 'todas'"><input type="radio" name="alcance" value="todas" [ngModel]="alcance()" (ngModelChange)="cambiarAlcance($event)"><span><strong>Todas las réplicas</strong>Usa la familia elegida para encontrar cada configuración equivalente.</span></label>
+        </div>
+        @if (alcance() === 'seleccionadas') { <div class="warehouse-selection">@for (bodega of cobertura()?.bodegas || []; track bodega.bodega) { <label><input type="checkbox" [checked]="bodegaSeleccionada(bodega.bodega)" (change)="alternarBodega(bodega.bodega)"><span>{{ bodega.nombreBodega }}</span></label> }</div> }
+        </section>
+
+        <section class="preview-section"><header><div><small>PASO 3</small><h3>Vista previa</h3></div><button type="button" (click)="preparar()" [disabled]="preparando() || aplicando()">{{ preparando() ? 'Preparando...' : 'Generar vista previa' }}</button></header>
+          @if (preview(); as plan) { <div class="preview-stats"><article><strong>{{ plan.resumen.insertar }}</strong><span>por insertar</span></article><article><strong>{{ plan.resumen.yaAsignados }}</strong><span>ya asignados</span></article><article class="danger"><strong>{{ plan.resumen.conflictos }}</strong><span>conflictos</span></article><article class="danger"><strong>{{ plan.resumen.sinConfiguracion }}</strong><span>sin réplica</span></article></div>
+            @if (problemasPreview().length) { <div class="problem-list">@for (problema of problemasPreview(); track $index) { <p><strong>Item {{ problema.item }} · Bodega {{ problema.bodega }}</strong>{{ problema.estado === 'sin_configuracion' ? 'La familia #' + problema.idFamilia + ' no existe en esta bodega.' : 'Ya está asignado en #' + problema.configuracionesConflicto.join(', #') }}</p> }</div> }
+          }
+        </section>
+      }
+
+      <footer class="detail-actions"><button class="cancel" type="button" (click)="cerrarDetalle()" [disabled]="aplicando()">Cerrar</button>@if (revision.pendientes.length) { <button class="apply" type="button" (click)="aplicar()" [disabled]="!preview()?.puedeAplicar || aplicando()">{{ aplicando() ? 'Aplicando...' : 'Confirmar aplicación' }}</button> }</footer>
+    </section>
+  </div>
+}
+
+@if (confirmacionAplicacion(); as confirmacion) {
+  <div class="modal-backdrop success-backdrop" role="presentation" (click)="cerrarConfirmacion()">
+    <section class="application-success" role="status" aria-live="polite" aria-labelledby="application-success-title" (click)="$event.stopPropagation()">
+      <div class="success-check" aria-hidden="true">✓</div>
+      <p>PROCESO COMPLETADO</p>
+      <h2 id="application-success-title">Asignación realizada correctamente</h2>
+      <span>{{ confirmacion.mensaje }}</span>
+      <div class="success-result"><strong>{{ confirmacion.insertados }}</strong><small>asignaciones insertadas</small></div>
+      <p class="success-note">La matriz de cobertura fue actualizada con la información más reciente.</p>
+      <button type="button" (click)="cerrarConfirmacion()">Aceptar</button>
+    </section>
+  </div>
+}
