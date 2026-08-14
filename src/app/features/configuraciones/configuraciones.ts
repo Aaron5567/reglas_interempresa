@@ -139,6 +139,12 @@ export class Configuraciones implements OnInit {
   });
 
   readonly productosFiltrados = computed(() => {
+    const busquedaMultiple = this.busquedaMultiple();
+    if (busquedaMultiple.activa) {
+      const items = new Set(busquedaMultiple.items);
+      return this.productos().filter((producto) => items.has(Number(producto.item)));
+    }
+
     const termino = this.normalizarBusqueda(this.filtro());
     if (!termino) return this.productos();
     return this.productos().filter((producto) => [
@@ -147,6 +153,41 @@ export class Configuraciones implements OnInit {
       producto.descripcion,
       producto.marca
     ].some((valor) => this.normalizarBusqueda(valor).includes(termino)));
+  });
+
+  readonly busquedaMultiple = computed(() => {
+    const texto = this.filtro().trim();
+    if (!texto) return { activa: false, items: [] as number[] };
+
+    const tieneSeparadorDeLista = /[,;\n\r]/.test(texto);
+    const partes = texto.split(/[\s,;]+/).filter(Boolean);
+    const esListaSeparadaPorEspacios = partes.length > 1 && partes.every((parte) => /^\d+$/.test(parte));
+    const activa = tieneSeparadorDeLista || esListaSeparadaPorEspacios;
+    if (!activa) return { activa: false, items: [] as number[] };
+
+    const items = [...new Set(
+      partes
+        .filter((parte) => /^\d+$/.test(parte))
+        .map((parte) => Number(parte))
+        .filter((item) => Number.isSafeInteger(item) && item > 0)
+    )];
+    return { activa: true, items };
+  });
+
+  readonly resumenBusquedaMultiple = computed(() => {
+    const items = this.busquedaMultiple().items;
+    const productosPorItem = new Map(this.productos().map((producto) => [Number(producto.item), producto]));
+    const encontrados = items.filter((item) => productosPorItem.has(item));
+    const noEncontrados = items.filter((item) => !productosPorItem.has(item));
+    const configurados = encontrados.filter((item) => productosPorItem.get(item)?.estado === 'configurado');
+
+    return {
+      ingresados: items.length,
+      encontrados: encontrados.length,
+      disponibles: encontrados.length - configurados.length,
+      configurados: configurados.length,
+      noEncontrados
+    };
   });
 
   readonly totalProductosPlantilla = computed(() => this.productos().length);
@@ -370,10 +411,14 @@ export class Configuraciones implements OnInit {
   }
 
   agregarRegla(tipo: 'venta' | 'inicial'): void {
-    const diasUsados = new Set(this.reglas.map((regla) => Number(regla.diaReferencia)));
+    const diasUsados = new Set(this.reglas
+      .filter((regla) => tipo === 'venta' ? regla.esVenta : regla.esInicial)
+      .map((regla) => Number(regla.diaReferencia)));
     const diaDisponible = this.dias.find((dia) => !diasUsados.has(dia.id));
     if (!diaDisponible) {
-      this.error.set('Los siete días ya están asignados entre Venta e Inicial.');
+      this.error.set(tipo === 'venta'
+        ? 'Los siete días ya están utilizados en Venta.'
+        : 'Los siete días ya están utilizados en Inicial.');
       return;
     }
     this.error.set('');
@@ -711,9 +756,14 @@ export class Configuraciones implements OnInit {
   }
 
   private validarReglas(): boolean {
-    const dias = this.reglas.map((regla) => Number(regla.diaReferencia));
-    if (new Set(dias).size !== dias.length) {
-      this.error.set('No puedes repetir un día en las reglas.');
+    const diasVenta = this.reglas.filter((regla) => regla.esVenta).map((regla) => Number(regla.diaReferencia));
+    const diasIniciales = this.reglas.filter((regla) => regla.esInicial).map((regla) => Number(regla.diaReferencia));
+    if (new Set(diasVenta).size !== diasVenta.length) {
+      this.error.set('No puedes repetir un día dentro de Venta.');
+      return false;
+    }
+    if (new Set(diasIniciales).size !== diasIniciales.length) {
+      this.error.set('No puedes repetir un día dentro de Inicial.');
       return false;
     }
     if (this.reglas.some((regla) => regla.porcentaje < 0 || regla.porcentaje > 100)) {

@@ -5,7 +5,7 @@
       <a routerLink="/dashboard" routerLinkActive="active"><span aria-hidden="true">▦</span> Dashboard</a>
       <a routerLink="/configuraciones" routerLinkActive="active" aria-current="page"><span aria-hidden="true">⌘</span> Configuraciones</a>
       <a routerLink="/pendientes" routerLinkActive="active"><span aria-hidden="true">◎</span> Pendientes</a>
-      <a routerLink="/perfil" routerLinkActive="active"><span aria-hidden="true">●</span> Perfil</a>
+      <a routerLink="/productos" routerLinkActive="active"><span aria-hidden="true">⇄</span> Administrar productos</a><a routerLink="/perfil" routerLinkActive="active"><span aria-hidden="true">●</span> Perfil</a>
     </nav>
     <button class="logout" type="button" (click)="logout()"><span aria-hidden="true">↪</span> Logout</button>
   </aside>
@@ -159,9 +159,24 @@
 
             <div class="panel-heading"><span>PASO 3 DE 5</span><h2>Productos de la plantilla</h2><p>Los productos ya configurados para el mismo contexto no pueden seleccionarse.</p></div>
             <div class="product-tools">
-              <input class="search" type="search" [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" placeholder="Buscar por item, código, descripción o marca">
-              <div><button class="link-button" type="button" (click)="seleccionarDisponibles()">Seleccionar visibles</button><button class="link-button" type="button" (click)="limpiarSeleccion()">Limpiar</button></div>
+              <label class="search-box">
+                <span>Buscar productos</span>
+                <textarea class="search" rows="2" [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" placeholder="Item, código, descripción o lista: 1234, 423, 194702"></textarea>
+                <small>Puedes pegar varios items separados por coma, espacio, punto y coma o salto de línea.</small>
+              </label>
+              <div><button class="link-button" type="button" (click)="seleccionarDisponibles()">Seleccionar disponibles</button><button class="link-button" type="button" (click)="limpiarSeleccion()">Limpiar selección</button></div>
             </div>
+            @if (busquedaMultiple().activa) {
+              <div class="multi-search-summary" aria-live="polite">
+                <article><small>ITEMS INGRESADOS</small><strong>{{ resumenBusquedaMultiple().ingresados }}</strong></article>
+                <article><small>ENCONTRADOS</small><strong>{{ resumenBusquedaMultiple().encontrados }}</strong></article>
+                <article><small>DISPONIBLES</small><strong>{{ resumenBusquedaMultiple().disponibles }}</strong></article>
+                <article><small>YA CONFIGURADOS</small><strong>{{ resumenBusquedaMultiple().configurados }}</strong></article>
+                @if (resumenBusquedaMultiple().noEncontrados.length > 0) {
+                  <div class="missing-items"><strong>No encontrados en la plantilla:</strong> {{ resumenBusquedaMultiple().noEncontrados.join(', ') }}</div>
+                }
+              </div>
+            }
             <div class="product-stats" aria-label="Conteo de productos de la plantilla">
               <article class="total"><small>TOTAL EN PLANTILLA ODBC</small><strong>{{ totalProductosPlantilla() }}</strong><span>productos encontrados</span></article>
               <article><small>SELECCIONADOS</small><strong>{{ totalSeleccionados() }}</strong><span>para esta configuración</span></article>

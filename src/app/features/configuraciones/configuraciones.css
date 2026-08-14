@@ -59,10 +59,10 @@ td { padding: 1rem; border-top: 1px solid #eceee9; white-space: nowrap; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
 .form-grid .wide { grid-column: 1 / -1; }
 label > span, .rule-row label > span { display: block; margin-bottom: .45rem; color: #51615b; font-size: .72rem; font-weight: 800; }
-input, select { width: 100%; min-height: 50px; padding: 0 2.6rem 0 1rem; border: 1px solid #cbd2ca; border-radius: 9px; outline: 0; color: #203b32; background-color: #fff; font: inherit; font-size: .95rem; font-weight: 600; line-height: 1.3; }
+input, select, textarea { width: 100%; min-height: 50px; padding: 0 2.6rem 0 1rem; border: 1px solid #cbd2ca; border-radius: 9px; outline: 0; color: #203b32; background-color: #fff; font: inherit; font-size: .95rem; font-weight: 600; line-height: 1.3; }
 select { appearance: auto; cursor: pointer; }
 .select-prominent { min-height: 56px; border: 2px solid #78945b; color: #173b2f; background-color: #fafff6; font-size: 1rem; font-weight: 800; box-shadow: 0 4px 12px rgba(72, 102, 60, .09); }
-input:focus, select:focus { border-color: #78945b; box-shadow: 0 0 0 3px rgba(120,148,91,.12); }
+input:focus, select:focus, textarea:focus { border-color: #78945b; box-shadow: 0 0 0 3px rgba(120,148,91,.12); }
 .rule-list { display: grid; gap: .8rem; }
 .rule-row { display: grid; grid-template-columns: 1fr 1fr 1fr 38px; align-items: end; gap: .8rem; padding: 1rem; border: 1px solid #e3e6e0; border-radius: 11px; background: #fafaf7; }
 .percentage { position: relative; }
@@ -71,7 +71,15 @@ input:focus, select:focus { border-color: #78945b; box-shadow: 0 0 0 3px rgba(12
 .remove { width: 38px; height: 46px; border: 0; border-radius: 8px; color: #9b4b4b; background: #f8eaea; cursor: pointer; font-size: 1.2rem; }
 .remove:disabled { opacity: .35; cursor: not-allowed; }
 .product-tools { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
-.search { max-width: 480px; }
+.search-box { display: grid; gap: .35rem; width: min(640px, 100%); }
+.search-box > span { color: #596b63; font-size: .68rem; font-weight: 800; }
+.search-box > small { color: #7b8882; font-size: .66rem; }
+.search { width: 100%; max-width: 640px; min-height: 58px; padding: .7rem 1rem; resize: vertical; }
+.multi-search-summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: .7rem; margin-bottom: .9rem; padding: .85rem; border: 1px solid #dcd5ed; border-radius: 11px; background: #f8f5ff; }
+.multi-search-summary article { display: grid; gap: .2rem; padding: .65rem .75rem; border-radius: 8px; background: #fff; }
+.multi-search-summary small { color: #77699b; font-size: .58rem; font-weight: 900; letter-spacing: .08em; }
+.multi-search-summary strong { color: #30483d; font-size: 1.2rem; }
+.missing-items { grid-column: 1 / -1; padding: .65rem .75rem; border-radius: 8px; color: #8a4c32; background: #fff1e9; font-size: .72rem; overflow-wrap: anywhere; }
 .selection-count { margin-bottom: .8rem; color: #71807a; font-size: .75rem; }
 .selection-count strong { color: #345443; }
 .product-list { overflow: auto; max-height: 440px; border: 1px solid #e1e4de; border-radius: 10px; }
@@ -102,6 +110,7 @@ input:focus, select:focus { border-color: #78945b; box-shadow: 0 0 0 3px rgba(12
   .step::after { left: 30px; right: 0; }
 }
 @media (max-width: 650px) {
+  .multi-search-summary { grid-template-columns: repeat(2, 1fr); }
   .shell { display: block; }
   aside { position: fixed; z-index: 10; top: auto; bottom: 0; width: 100%; height: 68px; flex-direction: row; padding: .6rem 1rem; }
   .logo { display: none; }
