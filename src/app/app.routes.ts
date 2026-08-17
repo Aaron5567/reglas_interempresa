@@ -38,6 +38,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/productos/productos').then((m) => m.Productos)
   },
   {
+    path: 'espacios',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/espacios/espacios').then((m) => m.Espacios)
+  },
+  {
     path: 'perfil',
     canActivate: [authGuard],
     loadComponent: () => import('./features/perfil/perfil').then((m) => m.Perfil)

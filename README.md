@@ -16,7 +16,7 @@ Abrir [http://localhost:4200](http://localhost:4200). Los cambios en `src/` se r
 docker compose --profile production up --build app-prod
 ```
 
-## Archivo destribución
+## Archivo destribución Dist
 
 ```bash
 docker compose run --rm app-dev npm run build:production

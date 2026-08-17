@@ -1,0 +1,79 @@
+<div class="shell">
+  <aside>
+    <div class="logo"><span>IE</span><strong>Interempresa</strong></div>
+    <nav aria-label="Navegación principal">
+      <a routerLink="/dashboard" routerLinkActive="active"><span aria-hidden="true">▦</span> Dashboard</a>
+      <a routerLink="/configuraciones" routerLinkActive="active"><span aria-hidden="true">⌘</span> Configuraciones</a>
+      <a routerLink="/espacios" routerLinkActive="active" aria-current="page"><span aria-hidden="true">▤</span> Espacios</a>
+      <a routerLink="/pendientes" routerLinkActive="active"><span aria-hidden="true">◎</span> Pendientes</a>
+      <a routerLink="/productos" routerLinkActive="active"><span aria-hidden="true">⇄</span> Administrar productos</a>
+      <a routerLink="/perfil" routerLinkActive="active"><span aria-hidden="true">●</span> Perfil</a>
+    </nav>
+    <button class="logout" type="button" (click)="logout()"><span aria-hidden="true">↪</span> Logout</button>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div><p>CAPACIDAD DE PRODUCTOS</p><h1>Configuración de espacios</h1></div>
+      <div class="avatar">{{ (usuario?.nombre || usuario?.usuario || 'U').slice(0, 2).toUpperCase() }}</div>
+    </header>
+
+    @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+
+    <section class="context-card">
+      <div class="section-heading"><span>CONTEXTO</span><h2>Selecciona la plantilla y ubicación</h2><p>Se mostrarán todos los productos activos de la plantilla para asignarles capacidad mínima y máxima.</p></div>
+      <div class="context-form">
+        <label><span>Empresa</span><select [ngModel]="empresa()" (ngModelChange)="empresa.set($event); cambiarContexto()"><option [ngValue]="null">Selecciona empresa</option>@for (item of empresas; track item.id) { <option [ngValue]="item.id">{{ item.id }} — {{ item.nombre }}</option> }</select></label>
+        <label><span>Bodega</span><select [ngModel]="bodega()" (ngModelChange)="bodega.set($event); cambiarContexto()"><option [ngValue]="null">Selecciona bodega</option>@for (item of bodegas(); track item.idbodega) { <option [ngValue]="item.idbodega">{{ item.bodega }}</option> }</select></label>
+        <label><span>Id de plantilla</span><input type="number" min="1" [ngModel]="plantilla()" (ngModelChange)="plantilla.set($event); cambiarContexto()" placeholder="Ej. 3536"></label>
+        <button type="button" (click)="consultar()" [disabled]="cargando()">{{ cargando() ? 'Consultando...' : 'Cargar productos' }}</button>
+      </div>
+    </section>
+
+    @if (productos().length > 0) {
+      <section class="workspace">
+        <header class="workspace-header">
+          <div><span>PRODUCTOS DE LA PLANTILLA</span><h2>Define los espacios necesarios</h2><p>Solo se guardan productos con máximo mayor que cero. Dejar vacío no crea ni elimina registros existentes.</p></div>
+          <label class="search"><span>Buscar producto</span><input type="search" [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" placeholder="Item, código, descripción o marca"></label>
+        </header>
+
+        <div class="stats">
+          <article class="total"><small>TOTAL PRODUCTOS</small><strong>{{ productos().length }}</strong><span>en la plantilla</span></article>
+          <article><small>CON ESPACIO</small><strong>{{ totalConfigurados() }}</strong><span>mínimo/máximo definido</span></article>
+          <article [class.pending]="totalPendientes() > 0"><small>SIN ESPACIO</small><strong>{{ totalPendientes() }}</strong><span>sin configuración</span></article>
+          <article><small>MOSTRANDO</small><strong>{{ productosFiltrados().length }}</strong><span>según búsqueda</span></article>
+        </div>
+
+        <div class="product-table">
+          <div class="table-head"><span>Producto</span><span>Espacio mínimo</span><span>Espacio máximo</span><span>Estado</span></div>
+          @for (producto of productosFiltrados(); track producto.item) {
+            <div class="product-row" [class.configured]="maximo(producto.item) !== null && maximo(producto.item)! > 0">
+              <div class="product-info"><strong>{{ producto.item }} · {{ producto.descripcion }}</strong><span>{{ producto.codigoBarra || 'Sin código' }} · {{ producto.marca || 'Sin marca' }} · Pack {{ producto.pack || '—' }}</span></div>
+              <label><span>Espacio mínimo</span><input type="number" min="0" max="99999999.99" step="0.01" [ngModel]="minimo(producto.item)" (ngModelChange)="actualizarMinimo(producto.item, $event)" placeholder="0.00"></label>
+              <label><span>Espacio máximo</span><input type="number" min="0.01" max="99999999.99" step="0.01" [ngModel]="maximo(producto.item)" (ngModelChange)="actualizarMaximo(producto.item, $event)" placeholder="0.00"></label>
+              <span class="status">{{ maximo(producto.item) !== null && maximo(producto.item)! > 0 ? 'Configurado' : 'Sin espacio' }}</span>
+            </div>
+          } @empty {
+            <div class="empty">No se encontraron productos con ese criterio.</div>
+          }
+        </div>
+
+        <footer class="actions"><div><strong>{{ totalConfigurados() }} productos</strong><span> serán insertados o actualizados</span></div><button type="button" (click)="guardar()" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Guardar espacios' }}</button></footer>
+      </section>
+    } @else if (!cargando() && plantilla()) {
+      <section class="empty initial">Selecciona el contexto y presiona “Cargar productos”.</section>
+    }
+  </main>
+</div>
+
+@if (mensaje()) {
+  <div class="confirmation-backdrop" role="presentation" (click)="cerrarConfirmacion()">
+    <section class="confirmation-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmation-title" (click)="$event.stopPropagation()">
+      <div class="confirmation-icon" aria-hidden="true">✓</div>
+      <p>PROCESO COMPLETADO</p>
+      <h2 id="confirmation-title">Espacios guardados</h2>
+      <span>{{ mensaje() }}</span>
+      <button type="button" (click)="cerrarConfirmacion()">Aceptar</button>
+    </section>
+  </div>
+}

@@ -84,7 +84,6 @@ input:focus, select:focus, textarea:focus { border-color: #78945b; box-shadow: 0
 .selection-count strong { color: #345443; }
 .product-list { overflow: auto; max-height: 440px; border: 1px solid #e1e4de; border-radius: 10px; }
 .product { display: flex; align-items: center; gap: .85rem; padding: .85rem 1rem; border-bottom: 1px solid #eceee9; cursor: pointer; }
-.product:last-child { border-bottom: 0; }
 .product:hover { background: #fafcf7; }
 .product.blocked { cursor: not-allowed; background: #f4f4f1; opacity: .7; }
 .product input { width: 17px; height: 17px; accent-color: #416b54; }
